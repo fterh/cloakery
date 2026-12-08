@@ -33,28 +33,28 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
-    "concurrently": "^9.2.1",
+    "concurrently": "^9.2.5",
     "jsdom": "^31.0.1",
-    "serverless": "^4.33.0",
-    "serverless-offline": "^14.7.0",
+    "serverless": "^4.48.0",
+    "serverless-offline": "^14.8.5",
     "supabase": "^2.101.0",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.3",
-    "vite": "^8.0.13",
-    "vitest": "^4.1.6"
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1019.0",
     "@aws-sdk/lib-dynamodb": "^3.1019.0",
     "@simplewebauthn/browser": "^13.3.0",
-    "@simplewebauthn/server": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "jsonwebtoken": "^9.0.3",
     "kysely": "^0.29.2",
     "pg": "^8.20.0",
     "random-word-slugs": "^0.1.7",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "react-router-dom": "^7.15.1"
+    "react-router-dom": "^7.18.7"
   },
   "overrides": {
     "@hapi/statehood": "8.2.0"
