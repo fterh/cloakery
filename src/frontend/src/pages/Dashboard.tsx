@@ -18,6 +18,7 @@ interface Alias {
 
 export const Dashboard = () => {
   const { user } = useAuth();
+  const emailDomain = user?.emailDomain || "cloakery.io";
   const [aliases, setAliases] = useState<Alias[]>([]);
   const [loading, setLoading] = useState(true);
   const [newAliasName, setNewAliasName] = useState("");
@@ -290,7 +291,7 @@ export const Dashboard = () => {
                     {a.alias}
                   </span>
                   <span className="text-slate-500 font-medium">
-                    @{user?.username}.cloakery.io
+                    @{user?.username}.{emailDomain}
                   </span>
                 </div>
                 {editingAliasId === a.id ? (

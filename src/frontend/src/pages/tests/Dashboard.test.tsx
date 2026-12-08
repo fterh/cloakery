@@ -14,13 +14,10 @@ vi.mock("random-word-slugs", () => ({
   generateSlug: vi.fn(),
 }));
 
+const mockUseAuth = vi.fn();
+
 vi.mock("../../lib/AuthContext", () => ({
-  useAuth: () => ({
-    user: { id: "user-1", username: "alice", email: "alice@example.com" },
-    isLoading: false,
-    loadMyDetails: vi.fn(),
-    logout: vi.fn(),
-  }),
+  useAuth: () => mockUseAuth(),
 }));
 
 interface MockAlias {
@@ -61,6 +58,12 @@ const jsonResponse = (data: unknown, status = 200) =>
 describe("Dashboard", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    mockUseAuth.mockReturnValue({
+      user: { id: "user-1", username: "alice", email: "alice@example.com" },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
   });
 
   afterEach(() => {
@@ -614,5 +617,52 @@ describe("Dashboard", () => {
     expect(screen.getByText("Emails Forwarded")).toBeTruthy();
     expect(screen.getByText("7")).toBeTruthy();
     expect(screen.getByText("Spam Blocked")).toBeTruthy();
+  });
+
+  it("renders alias domain using user.emailDomain when provided", async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+        emailDomain: "dev.cloakery.io",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("@alice.dev.cloakery.io")).toBeTruthy();
+    });
+  });
+
+  it("falls back to cloakery.io when user.emailDomain is undefined", async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("@alice.cloakery.io")).toBeTruthy();
+    });
   });
 });

@@ -11,6 +11,7 @@ interface User {
   id: string;
   username: string;
   email: string;
+  emailDomain?: string;
 }
 
 interface AuthContextType {
