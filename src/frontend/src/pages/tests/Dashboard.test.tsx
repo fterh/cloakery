@@ -31,10 +31,14 @@ interface MockAlias {
   created_at: string;
 }
 
-const makeAlias = (alias: string, id = `id-${alias}`): MockAlias => ({
+const makeAlias = (
+  alias: string,
+  id = `id-${alias}`,
+  description: string | null = null,
+): MockAlias => ({
   id,
   alias,
-  description: null,
+  description,
   is_active: true,
   created_at: "2026-06-01T00:00:00.000Z",
 });
@@ -299,5 +303,281 @@ describe("Dashboard", () => {
 
     expect(aliasInput.value).toBe("");
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
+  });
+
+  it("opens edit mode with existing description, saves via PATCH, refreshes list, and renders updated description", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Online stores")]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Updated description")]),
+      );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Online stores")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+
+    const editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    expect(editInput.value).toBe("Online stores");
+
+    fireEvent.change(editInput, { target: { value: "Updated description" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Updated description")).toBeTruthy();
+    });
+
+    expect(screen.queryByLabelText("Edit description")).toBeNull();
+    expect(fetch).toHaveBeenNthCalledWith(2, "/aliases/alias-1", {
+      method: "PATCH",
+      body: JSON.stringify({ description: "Updated description" }),
+    });
+    expect(fetch).toHaveBeenNthCalledWith(3, "/aliases");
+  });
+
+  it("handles null description when editing and allows clearing an existing description to empty string", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", null)]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Retail sites")]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "")]),
+      );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Edit description for shopping" }),
+      ).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+
+    let editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    expect(editInput.value).toBe("");
+
+    fireEvent.change(editInput, { target: { value: "Retail sites" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Retail sites")).toBeTruthy();
+    });
+    expect(fetch).toHaveBeenNthCalledWith(2, "/aliases/alias-1", {
+      method: "PATCH",
+      body: JSON.stringify({ description: "Retail sites" }),
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    editInput = screen.getByLabelText("Edit description") as HTMLInputElement;
+    expect(editInput.value).toBe("Retail sites");
+
+    fireEvent.change(editInput, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Edit description")).toBeNull();
+    });
+    expect(fetch).toHaveBeenNthCalledWith(4, "/aliases/alias-1", {
+      method: "PATCH",
+      body: JSON.stringify({ description: "" }),
+    });
+  });
+
+  it("submits on form Enter/submit and cancels on Escape without calling PATCH", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Initial desc")]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Saved via submit")]),
+      );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Initial desc")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    let editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: "Unsaved change" } });
+    fireEvent.keyDown(editInput, { key: "Escape" });
+
+    expect(screen.queryByLabelText("Edit description")).toBeNull();
+    expect(screen.getByText("Initial desc")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    editInput = screen.getByLabelText("Edit description") as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: "Saved via submit" } });
+    fireEvent.submit(editInput);
+
+    await waitFor(() => {
+      expect(screen.getByText("Saved via submit")).toBeTruthy();
+    });
+    expect(fetch).toHaveBeenNthCalledWith(2, "/aliases/alias-1", {
+      method: "PATCH",
+      body: JSON.stringify({ description: "Saved via submit" }),
+    });
+  });
+
+  it("closes edit mode without calling PATCH when Cancel is clicked", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1", "Keep me")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Keep me")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    const editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: "Temporary edit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByLabelText("Edit description")).toBeNull();
+    expect(screen.getByText("Keep me")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("switches the inline editor to another alias and clears any prior edit error", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([
+          makeAlias("first", "alias-1", "First desc"),
+          makeAlias("second", "alias-2", "Second desc"),
+        ]),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("First desc")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for first" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed to update description")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for second" }),
+    );
+
+    const editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    expect(editInput.value).toBe("Second desc");
+    expect(screen.queryByText("Failed to update description")).toBeNull();
+    expect(screen.getByText("First desc")).toBeTruthy();
+  });
+
+  it("keeps edit mode open with typed input and shows error when PATCH fails with empty 404 body", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Original")]),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Original")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    const editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: "Pending value" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed to update description")).toBeTruthy();
+    });
+
+    expect(
+      (screen.getByLabelText("Edit description") as HTMLInputElement).value,
+    ).toBe("Pending value");
+  });
+
+  it("keeps edit mode open with typed input and shows Network error when fetch rejects", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Original")]),
+      )
+      .mockRejectedValueOnce(new Error("Connection lost"));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Original")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    const editInput = screen.getByLabelText(
+      "Edit description",
+    ) as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: "Offline edit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Network error")).toBeTruthy();
+    });
+
+    expect(
+      (screen.getByLabelText("Edit description") as HTMLInputElement).value,
+    ).toBe("Offline edit");
   });
 });

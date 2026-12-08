@@ -21,6 +21,10 @@ export const Dashboard = () => {
   const [newAliasName, setNewAliasName] = useState("");
   const [newAliasDesc, setNewAliasDesc] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
+  const [editingDesc, setEditingDesc] = useState("");
+  const [isSavingDesc, setIsSavingDesc] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const hasInitializedAliasRef = useRef(false);
 
   const fetchAliases = useCallback(async (): Promise<Alias[] | null> => {
@@ -107,6 +111,51 @@ export const Dashboard = () => {
       if (resp.ok) fetchAliases();
     } catch (err) {
       console.error("Failed to toggle", err);
+    }
+  };
+
+  const startEditing = (alias: Alias) => {
+    setEditingAliasId(alias.id);
+    setEditingDesc(alias.description ?? "");
+    setEditError(null);
+  };
+
+  const cancelEditing = () => {
+    setEditingAliasId(null);
+    setEditingDesc("");
+    setEditError(null);
+  };
+
+  const handleSaveDescription = async (id: string) => {
+    if (isSavingDesc) return;
+    setIsSavingDesc(true);
+    setEditError(null);
+    try {
+      const resp = await fetch(`/aliases/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ description: editingDesc }),
+      });
+      if (resp.ok) {
+        await fetchAliases();
+        setEditingAliasId(null);
+        setEditingDesc("");
+        setEditError(null);
+      } else {
+        let errorMessage = "Failed to update description";
+        try {
+          const data: { error?: string } = await resp.json();
+          if (data?.error) {
+            errorMessage = data.error;
+          }
+        } catch {
+          // Empty or non-JSON error bodies (e.g. 404/500) fall back to default message
+        }
+        setEditError(errorMessage);
+      }
+    } catch {
+      setEditError("Network error");
+    } finally {
+      setIsSavingDesc(false);
     }
   };
 
@@ -219,9 +268,9 @@ export const Dashboard = () => {
           aliases.map((a) => (
             <div
               key={a.id}
-              className="p-4 bg-slate-800/50 border border-slate-700 rounded-xl flex justify-between items-center"
+              className="p-4 bg-slate-800/50 border border-slate-700 rounded-xl flex justify-between items-center gap-4"
             >
-              <div>
+              <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-1 mb-1">
                   <span className="text-white font-mono font-bold text-lg">
                     {a.alias}
@@ -230,9 +279,54 @@ export const Dashboard = () => {
                     @{user?.username}.cloakery.io
                   </span>
                 </div>
-                <div className="text-slate-400 text-sm">{a.description}</div>
+                {editingAliasId === a.id ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleSaveDescription(a.id);
+                    }}
+                    className="mt-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        aria-label="Edit description"
+                        placeholder="Description (optional)"
+                        value={editingDesc}
+                        onChange={(e) => setEditingDesc(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") cancelEditing();
+                        }}
+                        disabled={isSavingDesc}
+                        className="w-full p-1.5 rounded bg-slate-900 border border-slate-700 text-white text-sm"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSavingDesc}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded text-xs font-bold text-white transition-colors shrink-0"
+                      >
+                        {isSavingDesc ? "Saving..." : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelEditing}
+                        disabled={isSavingDesc}
+                        className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 rounded text-xs font-bold text-white transition-colors shrink-0"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    {editError && (
+                      <div className="text-red-500 text-xs mt-1">
+                        {editError}
+                      </div>
+                    )}
+                  </form>
+                ) : (
+                  <div className="text-slate-400 text-sm">{a.description}</div>
+                )}
               </div>
-              <div className="flex items-center gap-6">
+              <div className="flex items-center gap-4 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleToggle(a.id, a.is_active)}
@@ -245,6 +339,30 @@ export const Dashboard = () => {
                       a.is_active ? "translate-x-6" : "translate-x-1"
                     }`}
                   />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startEditing(a)}
+                  disabled={editingAliasId === a.id || isSavingDesc}
+                  className="p-2 text-slate-500 hover:text-blue-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  title="Edit description"
+                  aria-label={`Edit description for ${a.alias}`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <title>Edit description</title>
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                  </svg>
                 </button>
                 <button
                   type="button"
