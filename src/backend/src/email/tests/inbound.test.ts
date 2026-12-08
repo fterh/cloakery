@@ -7,7 +7,7 @@ import {
 } from "../../lib/db.js";
 import { encodeStatelessSender } from "../address.js";
 import { deleteRawEmail, getRawEmail, sendRawEmail } from "../clients.js";
-import { handler } from "../inbound.js";
+import { handler } from "../handler.js";
 
 vi.mock("../../lib/db.js", () => ({
   getInboundAliasTarget: vi.fn(),
@@ -24,6 +24,7 @@ vi.mock("../clients.js", () => ({
 const makeRecord = (overrides?: {
   recipients?: string[];
   source?: string;
+  commonHeadersFrom?: string[];
   subject?: string;
   spamStatus?: string;
   virusStatus?: string;
@@ -42,7 +43,9 @@ const makeRecord = (overrides?: {
       commonHeaders: {
         subject: overrides?.subject ?? "Test Subject",
         returnPath: overrides?.source ?? "sender@example.com",
-        from: [overrides?.source ?? "sender@example.com"],
+        from: overrides?.commonHeadersFrom ?? [
+          overrides?.source ?? "sender@example.com",
+        ],
         to: overrides?.recipients ?? ["shopping@alice.cloakery.io"],
         date: "Tue, 8 Dec 2026 00:00:00 +0000",
         messageId: "<msg-123@example.com>",
@@ -499,12 +502,13 @@ describe("inbound email handler", () => {
     );
   });
 
-  it("skips outbound '+' reply addresses and mismatched stage domains cleanly", async () => {
+  it("skips mismatched stage domains and invalid addresses cleanly", async () => {
     await handler(
       makeSesEvent({
         recipients: [
-          "shopping+mvsxizlpmu@alice.cloakery.io",
           "shopping@alice.dev.cloakery.io",
+          "support@cloakery.io",
+          "not-an-email",
         ],
       }),
     );
@@ -516,6 +520,109 @@ describe("inbound email handler", () => {
       "test-inbound-bucket",
       "inbound/msg-123",
     );
+  });
+
+  it("errors out, logs to CloudWatch, and sends error reply when user sends directly to plain alias", async () => {
+    vi.mocked(getInboundAliasTarget).mockResolvedValue({
+      aliasId: "alias-1",
+      userId: "user-1",
+      username: "alice",
+      realEmail: "alice.real@gmail.com",
+      alias: "shopping",
+      isActive: true,
+    });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await handler(
+      makeSesEvent({
+        source: "ALICE.REAL@gmail.com",
+        subject: "Direct test",
+        recipients: ["shopping@alice.cloakery.io"],
+      }),
+    );
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      "User sent email directly to plain alias address",
+      expect.objectContaining({
+        messageId: "msg-123",
+        aliasId: "alias-1",
+        aliasAddress: "shopping@alice.cloakery.io",
+      }),
+    );
+    errorSpy.mockRestore();
+
+    expect(getRawEmail).not.toHaveBeenCalled();
+    expect(incrementEmailsForwarded).not.toHaveBeenCalled();
+    expect(incrementSpamBlocked).not.toHaveBeenCalled();
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+    const [errBuf, dest] = vi.mocked(sendRawEmail).mock.calls[0] ?? [];
+    const errText = errBuf?.toString("utf8") ?? "";
+    expect(dest).toEqual(["alice.real@gmail.com"]);
+    expect(errText).toContain("From: shopping@alice.cloakery.io");
+    expect(errText).toContain(
+      "Subject: [Cloakery] Cannot send directly to alias: Direct test",
+    );
+    expect(errText).toContain(
+      "Sending directly to an alias address is not supported",
+    );
+    expect(deleteRawEmail).toHaveBeenCalledWith(
+      "test-inbound-bucket",
+      "inbound/msg-123",
+    );
+  });
+
+  it("errors out on direct self-send even for paused alias or MIME-only From, and retains S3 if notice fails", async () => {
+    vi.mocked(getInboundAliasTarget).mockResolvedValueOnce({
+      aliasId: "alias-paused",
+      userId: "user-1",
+      username: "alice",
+      realEmail: "alice.real@gmail.com",
+      alias: "shopping",
+      isActive: false,
+    });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await handler(
+      makeSesEvent({
+        source: "bounce@gmail.com",
+        commonHeadersFrom: ['"Alice" <alice.real@gmail.com>'],
+        subject: "Paused direct send",
+      }),
+    );
+
+    expect(incrementSpamBlocked).not.toHaveBeenCalled();
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+    expect(deleteRawEmail).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    vi.mocked(getInboundAliasTarget).mockResolvedValueOnce({
+      aliasId: "alias-1",
+      userId: "user-1",
+      username: "alice",
+      realEmail: "alice.real@gmail.com",
+      alias: "shopping",
+      isActive: true,
+    });
+    vi.mocked(getRawEmail).mockResolvedValueOnce(
+      Buffer.from(
+        "From: alice.real@gmail.com\r\nSubject: MIME Self\r\n\r\nBody",
+        "utf8",
+      ),
+    );
+    vi.mocked(sendRawEmail).mockRejectedValueOnce(new Error("SES fail"));
+
+    await handler(
+      makeSesEvent({
+        source: "bounce@other.com",
+        commonHeadersFrom: [],
+        subject: "MIME Self",
+      }),
+    );
+
+    expect(incrementEmailsForwarded).not.toHaveBeenCalled();
+    expect(incrementSpamBlocked).not.toHaveBeenCalled();
+    expect(deleteRawEmail).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it("sends fallback diagnostic email with raw .eml attached and does NOT delete S3 when inline send fails", async () => {

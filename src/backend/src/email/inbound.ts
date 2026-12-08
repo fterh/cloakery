@@ -1,192 +1,208 @@
-import type { SESEvent, SESEventRecord } from "aws-lambda";
-import PostalMime from "postal-mime";
+import type { SESEventRecord } from "aws-lambda";
+import PostalMime, { addressParser, type Email } from "postal-mime";
 import {
-  getInboundAliasTarget,
   type InboundAliasTarget,
   incrementEmailsForwarded,
-  incrementSpamBlocked,
 } from "../lib/db.js";
 import {
   encodeReplyTo,
   formatForwardFrom,
-  parseInboundRecipient,
+  isSameEmailAddress,
 } from "./address.js";
-import { deleteRawEmail, getRawEmail, sendRawEmail } from "./clients.js";
-import { buildFallbackDiagnosticEmail, rewriteEmailHeaders } from "./mime.js";
+import { sendRawEmail } from "./clients.js";
+import {
+  buildFallbackDiagnosticEmail,
+  buildOutboundErrorEmail,
+  rewriteEmailHeaders,
+} from "./mime.js";
 
-const getRequiredConfig = () => {
-  const emailDomain = process.env.EMAIL_DOMAIN;
-  const inboundBucket = process.env.INBOUND_BUCKET;
-  const inboundPrefix = process.env.INBOUND_PREFIX ?? "inbound/";
-
-  if (!emailDomain || !inboundBucket) {
-    throw new Error(
-      "Missing EMAIL_DOMAIN or INBOUND_BUCKET environment variables",
-    );
-  }
-
-  return { emailDomain, inboundBucket, inboundPrefix };
-};
-
-const isSpamOrVirus = (record: SESEventRecord): boolean => {
-  const { spamVerdict, virusVerdict } = record.ses.receipt;
-  return spamVerdict?.status === "FAIL" || virusVerdict?.status === "FAIL";
-};
-
-const cleanupStagedEmail = async (
-  bucket: string,
-  key: string,
-  messageId: string,
-): Promise<void> => {
-  try {
-    await deleteRawEmail(bucket, key);
-  } catch (cleanupErr) {
-    console.error("Failed to delete staged inbound email", {
-      messageId,
-      error:
-        cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
-    });
-  }
-};
-
-const processRecord = async (
+export const isDirectSelfEmailFromMetadata = (
   record: SESEventRecord,
-  config: { emailDomain: string; inboundBucket: string; inboundPrefix: string },
-): Promise<void> => {
+  realEmail: string,
+): string | null => {
+  if (isSameEmailAddress(record.ses.mail.source, realEmail)) {
+    return record.ses.mail.source;
+  }
+
+  for (const fromEntry of record.ses.mail.commonHeaders?.from ?? []) {
+    const parsed = addressParser(fromEntry, { flatten: true });
+    for (const addr of parsed) {
+      if (addr.address && isSameEmailAddress(addr.address, realEmail)) {
+        return addr.address.trim();
+      }
+    }
+  }
+
+  return null;
+};
+
+const findSelfSenderInParsedEmail = (
+  parsed: Email,
+  realEmail: string,
+): string | null => {
+  if (
+    parsed.from?.address &&
+    isSameEmailAddress(parsed.from.address, realEmail)
+  ) {
+    return parsed.from.address.trim();
+  }
+
+  for (const header of parsed.headers) {
+    if (header.key !== "from") {
+      continue;
+    }
+    const addresses = addressParser(header.value, { flatten: true });
+    for (const addr of addresses) {
+      if (addr.address && isSameEmailAddress(addr.address, realEmail)) {
+        return addr.address.trim();
+      }
+    }
+  }
+
+  return null;
+};
+
+export const handleDirectSelfEmailError = async (params: {
+  record: SESEventRecord;
+  target: InboundAliasTarget;
+  emailDomain: string;
+  sender: string;
+  subject?: string | undefined;
+}): Promise<{ hasError: boolean }> => {
+  const { record, target, emailDomain, sender, subject } = params;
   const messageId = record.ses.mail.messageId;
-  const s3Key = `${config.inboundPrefix}${messageId}`;
+  const aliasAddress = `${target.alias}@${target.username}.${emailDomain}`;
 
-  const parsedRecipients = new Map<
-    string,
-    { alias: string; username: string }
-  >();
-  for (const rawRecipient of record.ses.receipt.recipients) {
-    const parsed = parseInboundRecipient(rawRecipient, config.emailDomain);
-    if (parsed) {
-      parsedRecipients.set(`${parsed.username}:${parsed.alias}`, parsed);
-    }
+  console.error("User sent email directly to plain alias address", {
+    messageId,
+    aliasId: target.aliasId,
+    aliasAddress,
+    sender,
+  });
+
+  try {
+    const errorEmail = buildOutboundErrorEmail({
+      from: aliasAddress,
+      to: target.realEmail,
+      title: "Cannot send directly to alias",
+      originalSubject: subject ?? record.ses.mail.commonHeaders?.subject,
+      attemptedSender: sender,
+      errorReason:
+        "Sending directly to an alias address is not supported. To send an email from this alias, reply to a forwarded message using its encoded reply address.",
+    });
+    await sendRawEmail(errorEmail, [target.realEmail]);
+    return { hasError: false };
+  } catch (err) {
+    console.error("Failed to send direct self-email error notification", {
+      messageId,
+      aliasId: target.aliasId,
+      aliasAddress,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return { hasError: true };
   }
+};
 
-  if (parsedRecipients.size === 0) {
-    await cleanupStagedEmail(config.inboundBucket, s3Key, messageId);
-    return;
-  }
-
-  const blockedByVerdict = isSpamOrVirus(record);
-  const deliverableTargets: InboundAliasTarget[] = [];
-
-  for (const { username, alias } of parsedRecipients.values()) {
-    const target = await getInboundAliasTarget(username, alias);
-    if (!target) {
-      continue;
-    }
-
-    if (!target.isActive || blockedByVerdict) {
-      await incrementSpamBlocked(target.aliasId);
-      continue;
-    }
-
-    deliverableTargets.push(target);
-  }
-
-  if (deliverableTargets.length === 0) {
-    await cleanupStagedEmail(config.inboundBucket, s3Key, messageId);
-    return;
-  }
-
-  const rawEmail = await getRawEmail(config.inboundBucket, s3Key);
+export const processInboundTarget = async (params: {
+  record: SESEventRecord;
+  target: InboundAliasTarget;
+  rawEmail: Buffer;
+  emailDomain: string;
+}): Promise<{ hasError: boolean }> => {
+  const { record, target, rawEmail, emailDomain } = params;
+  const messageId = record.ses.mail.messageId;
+  const aliasAddress = `${target.alias}@${target.username}.${emailDomain}`;
   let hasError = false;
 
-  for (const target of deliverableTargets) {
-    const aliasAddress = `${target.alias}@${target.username}.${config.emailDomain}`;
-    try {
-      const parsed = await PostalMime.parse(rawEmail);
-      const senderEmail = parsed.from?.address || record.ses.mail.source;
-
-      const replyTo = encodeReplyTo({
-        alias: target.alias,
-        username: target.username,
-        emailDomain: config.emailDomain,
-        senderEmail,
+  try {
+    const parsed = await PostalMime.parse(rawEmail);
+    const selfSender = findSelfSenderInParsedEmail(parsed, target.realEmail);
+    if (selfSender) {
+      return await handleDirectSelfEmailError({
+        record,
+        target,
+        emailDomain,
+        sender: selfSender,
+        subject: parsed.subject,
       });
+    }
 
-      const from = formatForwardFrom(
-        parsed.from,
-        record.ses.mail.source,
-        replyTo.address,
-      );
+    const senderEmail = parsed.from?.address || record.ses.mail.source;
 
-      const forwarded = rewriteEmailHeaders(rawEmail, {
-        from,
-        replyTo: replyTo.address,
-      });
-      await sendRawEmail(forwarded, [target.realEmail]);
-      await incrementEmailsForwarded(target.aliasId);
+    const replyTo = encodeReplyTo({
+      alias: target.alias,
+      username: target.username,
+      emailDomain,
+      senderEmail,
+    });
 
-      if (replyTo.exceedsLocalPartLimit) {
-        try {
-          const precautionary = buildFallbackDiagnosticEmail({
-            from: aliasAddress,
-            to: target.realEmail,
-            originalSubject: record.ses.mail.commonHeaders?.subject,
-            originalSender: record.ses.mail.source,
-            errorReason:
-              "Reply-To local-part exceeded 64 characters; forwarded inline and attached raw .eml as a precaution",
-            rawEmail,
-          });
-          await sendRawEmail(precautionary, [target.realEmail]);
-        } catch (precautionaryErr) {
-          hasError = true;
-          console.error("Failed to send precautionary .eml attachment email", {
-            messageId,
-            aliasId: target.aliasId,
-            error:
-              precautionaryErr instanceof Error
-                ? precautionaryErr.message
-                : String(precautionaryErr),
-          });
-        }
-      }
-    } catch (err) {
-      hasError = true;
-      const errorReason = err instanceof Error ? err.message : String(err);
-      console.error("Failed to forward inbound email inline", {
-        messageId,
-        aliasId: target.aliasId,
-        error: errorReason,
-      });
+    const from = formatForwardFrom(
+      parsed.from,
+      record.ses.mail.source,
+      replyTo.address,
+    );
 
+    const forwarded = rewriteEmailHeaders(rawEmail, {
+      from,
+      replyTo: replyTo.address,
+    });
+    await sendRawEmail(forwarded, [target.realEmail]);
+    await incrementEmailsForwarded(target.aliasId);
+
+    if (replyTo.exceedsLocalPartLimit) {
       try {
-        const fallback = buildFallbackDiagnosticEmail({
+        const precautionary = buildFallbackDiagnosticEmail({
           from: aliasAddress,
           to: target.realEmail,
           originalSubject: record.ses.mail.commonHeaders?.subject,
           originalSender: record.ses.mail.source,
-          errorReason,
+          errorReason:
+            "Reply-To local-part exceeded 64 characters; forwarded inline and attached raw .eml as a precaution",
           rawEmail,
         });
-        await sendRawEmail(fallback, [target.realEmail]);
-      } catch (fallbackErr) {
-        console.error("Failed to send fallback diagnostic email", {
+        await sendRawEmail(precautionary, [target.realEmail]);
+      } catch (precautionaryErr) {
+        hasError = true;
+        console.error("Failed to send precautionary .eml attachment email", {
           messageId,
           aliasId: target.aliasId,
           error:
-            fallbackErr instanceof Error
-              ? fallbackErr.message
-              : String(fallbackErr),
+            precautionaryErr instanceof Error
+              ? precautionaryErr.message
+              : String(precautionaryErr),
         });
       }
     }
+  } catch (err) {
+    hasError = true;
+    const errorReason = err instanceof Error ? err.message : String(err);
+    console.error("Failed to forward inbound email inline", {
+      messageId,
+      aliasId: target.aliasId,
+      error: errorReason,
+    });
+
+    try {
+      const fallback = buildFallbackDiagnosticEmail({
+        from: aliasAddress,
+        to: target.realEmail,
+        originalSubject: record.ses.mail.commonHeaders?.subject,
+        originalSender: record.ses.mail.source,
+        errorReason,
+        rawEmail,
+      });
+      await sendRawEmail(fallback, [target.realEmail]);
+    } catch (fallbackErr) {
+      console.error("Failed to send fallback diagnostic email", {
+        messageId,
+        aliasId: target.aliasId,
+        error:
+          fallbackErr instanceof Error
+            ? fallbackErr.message
+            : String(fallbackErr),
+      });
+    }
   }
 
-  if (!hasError) {
-    await cleanupStagedEmail(config.inboundBucket, s3Key, messageId);
-  }
-};
-
-export const handler = async (event: SESEvent): Promise<void> => {
-  const config = getRequiredConfig();
-  for (const record of event.Records) {
-    await processRecord(record, config);
-  }
+  return { hasError };
 };
