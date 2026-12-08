@@ -12,6 +12,10 @@ on:
       domain_certificate_arn:
         required: true
         type: string
+      ses_rule_set_name:
+        required: false
+        type: string
+        default: cloakery-inbound
     secrets:
       AWS_ROLE_ARN:
         required: true
@@ -63,7 +67,7 @@ jobs:
 
       - name: Serverless Deploy
         id: deploy
-        run: npx serverless deploy --debug --stage ${{ inputs.stage }} --param="domain=${{ inputs.domain }}" --param="domain_certificate_arn=${{ inputs.domain_certificate_arn }}" --param="database_url=${{ secrets.DATABASE_URL }}" --param="jwt_secret=${{ secrets.JWT_SECRET }}"
+        run: npx serverless deploy --debug --stage ${{ inputs.stage }} --param="domain=${{ inputs.domain }}" --param="domain_certificate_arn=${{ inputs.domain_certificate_arn }}" --param="database_url=${{ secrets.DATABASE_URL }}" --param="jwt_secret=${{ secrets.JWT_SECRET }}" --param="ses_rule_set_name=${{ inputs.ses_rule_set_name }}"
         env:
           SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
 

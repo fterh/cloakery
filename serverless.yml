@@ -33,6 +33,19 @@ provider:
             - dynamodb:UpdateItem
             - dynamodb:Query
           Resource: !GetAtt CloakeryKV.Arn
+        - Effect: Allow
+          Action:
+            - s3:GetObject
+            - s3:DeleteObject
+          Resource: !Sub "${InboundEmailBucket.Arn}/*"
+        - Effect: Allow
+          Action:
+            - ses:SendRawEmail
+            - ses:SendEmail
+            - ses:CreateReceiptRuleSet
+            - ses:DescribeActiveReceiptRuleSet
+            - ses:SetActiveReceiptRuleSet
+          Resource: "*"
 
 build:
   esbuild:
@@ -130,10 +143,17 @@ functions:
           path: /aliases/{id}
           method: delete
 
+  # SES Shared Receipt Rule Set Activator (CloudFormation Custom Resource)
+  ensureSesRuleSet:
+    handler: src/backend/src/email/sesRuleSet.handler
+
   # Inbound Email Pipeline
   inboundProcessor:
     handler: src/backend/src/email/inbound.handler
-    # SES triggers will be added here
+    environment:
+      EMAIL_DOMAIN: ${param:domain, 'cloakery.io'}
+      INBOUND_BUCKET: !Ref InboundEmailBucket
+      INBOUND_PREFIX: inbound/
 
   # Outbound Email Pipeline
   outboundProcessor:
@@ -157,6 +177,82 @@ resources:
         TimeToLiveSpecification:
           AttributeName: expires_at
           Enabled: true
+
+    EnsureSesRuleSet:
+      Type: Custom::SesRuleSetActivator
+      Properties:
+        ServiceToken: !GetAtt EnsureSesRuleSetLambdaFunction.Arn
+        RuleSetName: ${param:ses_rule_set_name, 'cloakery-inbound'}
+
+    InboundEmailBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:service}-${sls:stage}-inbound-email
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+            - ServerSideEncryptionByDefault:
+                SSEAlgorithm: AES256
+        LifecycleConfiguration:
+          Rules:
+            - Id: ExpireInboundFailsafe
+              Prefix: inbound/
+              Status: Enabled
+              ExpirationInDays: 1
+
+    InboundEmailBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref InboundEmailBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Sid: AllowSESPuts
+              Effect: Allow
+              Principal:
+                Service: ses.amazonaws.com
+              Action: s3:PutObject
+              Resource: !Sub "${InboundEmailBucket.Arn}/*"
+              Condition:
+                StringEquals:
+                  AWS:SourceAccount: !Ref AWS::AccountId
+                  AWS:SourceArn: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${param:ses_rule_set_name, 'cloakery-inbound'}:receipt-rule/${self:service}-${sls:stage}-inbound"
+
+    InboundProcessorSesPermission:
+      Type: AWS::Lambda::Permission
+      Properties:
+        FunctionName: !GetAtt InboundProcessorLambdaFunction.Arn
+        Action: lambda:InvokeFunction
+        Principal: ses.amazonaws.com
+        SourceAccount: !Ref AWS::AccountId
+        SourceArn: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${param:ses_rule_set_name, 'cloakery-inbound'}:receipt-rule/${self:service}-${sls:stage}-inbound"
+
+    InboundReceiptRule:
+      Type: AWS::SES::ReceiptRule
+      DependsOn:
+        - EnsureSesRuleSet
+        - InboundEmailBucketPolicy
+        - InboundProcessorSesPermission
+      Properties:
+        RuleSetName: ${param:ses_rule_set_name, 'cloakery-inbound'}
+        Rule:
+          Name: ${self:service}-${sls:stage}-inbound
+          Enabled: true
+          ScanEnabled: true
+          TlsPolicy: Optional
+          Recipients:
+            - ".${param:domain, 'localhost'}"
+          Actions:
+            - S3Action:
+                BucketName: !Ref InboundEmailBucket
+                ObjectKeyPrefix: inbound/
+            - LambdaAction:
+                FunctionArn: !GetAtt InboundProcessorLambdaFunction.Arn
+                InvocationType: Event
 
     StaticSiteBucket:
       Type: AWS::S3::Bucket
