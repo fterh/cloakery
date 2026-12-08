@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect } from "kysely";
+import { type Generated, Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
 
 interface UserTable {
@@ -23,6 +23,8 @@ interface AliasTable {
   alias: string; // e.g. "shopping"
   description: string | null;
   is_active: boolean;
+  emails_forwarded: Generated<number>;
+  spam_blocked: Generated<number>;
   created_at: Date;
 }
 
@@ -226,5 +228,57 @@ export const deleteAlias = async (params: {
     .deleteFrom("aliases")
     .where("id", "=", params.aliasId)
     .where("user_id", "=", params.userId)
+    .execute();
+};
+
+// --- Inbound Email Helpers ---
+
+export interface InboundAliasTarget {
+  aliasId: string;
+  userId: string;
+  username: string;
+  realEmail: string;
+  alias: string;
+  isActive: boolean;
+}
+
+export const getInboundAliasTarget = async (
+  username: string,
+  alias: string,
+): Promise<InboundAliasTarget | null> => {
+  const row = await db
+    .selectFrom("aliases")
+    .innerJoin("users", "users.id", "aliases.user_id")
+    .select([
+      "aliases.id as aliasId",
+      "users.id as userId",
+      "users.username as username",
+      "users.email as realEmail",
+      "aliases.alias as alias",
+      "aliases.is_active as isActive",
+    ])
+    .where("users.username", "=", username)
+    .where("aliases.alias", "=", alias)
+    .executeTakeFirst();
+  return row ?? null;
+};
+
+export const incrementEmailsForwarded = async (aliasId: string) => {
+  await db
+    .updateTable("aliases")
+    .set((eb) => ({
+      emails_forwarded: eb("emails_forwarded", "+", 1),
+    }))
+    .where("id", "=", aliasId)
+    .execute();
+};
+
+export const incrementSpamBlocked = async (aliasId: string) => {
+  await db
+    .updateTable("aliases")
+    .set((eb) => ({
+      spam_blocked: eb("spam_blocked", "+", 1),
+    }))
+    .where("id", "=", aliasId)
     .execute();
 };

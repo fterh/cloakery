@@ -11,6 +11,8 @@ interface Alias {
   alias: string;
   description: string | null;
   is_active: boolean;
+  emails_forwarded?: number;
+  spam_blocked?: number;
   created_at: string;
 }
 
@@ -170,6 +172,14 @@ export const Dashboard = () => {
   };
 
   const activeCount = aliases.filter((a) => a.is_active).length;
+  const forwardedCount = aliases.reduce(
+    (sum, a) => sum + (a.emails_forwarded ?? 0),
+    0,
+  );
+  const blockedCount = aliases.reduce(
+    (sum, a) => sum + (a.spam_blocked ?? 0),
+    0,
+  );
   const isConflict = hasAliasConflict(
     newAliasName,
     aliases.map((a) => a.alias),
@@ -191,11 +201,15 @@ export const Dashboard = () => {
           <div className="text-sm text-slate-400">Active Aliases</div>
         </div>
         <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-          <div className="text-2xl font-bold text-white mb-1">0</div>
+          <div className="text-2xl font-bold text-white mb-1">
+            {forwardedCount}
+          </div>
           <div className="text-sm text-slate-400">Emails Forwarded</div>
         </div>
         <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-          <div className="text-2xl font-bold text-white mb-1">0</div>
+          <div className="text-2xl font-bold text-white mb-1">
+            {blockedCount}
+          </div>
           <div className="text-sm text-slate-400">Spam Blocked</div>
         </div>
       </div>

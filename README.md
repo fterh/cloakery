@@ -39,6 +39,7 @@ The following GitHub variables and secrets must be provisioned:
 - `DOMAIN_PROD`
 - `DOMAIN_DEV_CERTIFICATE_ARN` (must be `us-east-1`)
 - `DOMAIN_PROD_CERTIFICATE_ARN` (must be `us-east-1`)
+- `SES_RULE_SET_NAME` (optional, defaults to `cloakery-inbound`)
 
 #### Secrets
 - `AWS_ROLE_ARN`: IAM Role for GitHub Actions OIDC authentication.
@@ -57,6 +58,17 @@ The following GitHub variables and secrets must be provisioned:
 
 We use Supabase for Postgres.
 To ensure optimal performance with AWS Lambda, use the **Transaction Pooler** connection string (typically port `6543`).
+
+### Email (Amazon SES in `us-west-1`)
+
+Serverless (`serverless.yml`) automatically creates and activates the shared SES Receipt Rule Set (`cloakery-inbound`, overrideable via the `SES_RULE_SET_NAME` GitHub repository variable) and manages separate receipt rules for both `dev` (`*.dev.cloakery.io`) and `prod` (`*.cloakery.io`) via the `EnsureSesRuleSet` CloudFormation Custom Resource and `InboundReceiptRule`. Both stages can be deployed in any order, and tearing down one stage does not delete or deactivate the shared rule set.
+
+Remaining external/IAM prerequisites in `us-west-1`:
+1. Verify your domain identity (`cloakery.io`, and `dev.cloakery.io` if verified separately) in **Amazon SES (`us-west-1`)** with Easy DKIM, plus SPF/DMARC DNS records, and enable **SES production access** (exit Sandbox mode).
+2. Add wildcard MX records at your DNS provider pointing to SES's `us-west-1` inbound endpoint:
+   - `*.cloakery.io` → `10 inbound-smtp.us-west-1.amazonaws.com`
+   - `*.dev.cloakery.io` → `10 inbound-smtp.us-west-1.amazonaws.com`
+3. Ensure your GitHub Actions OIDC deploy role (`AWS_ROLE_ARN`) allows SES receipt rule management (`ses:CreateReceiptRule`, `ses:UpdateReceiptRule`, `ses:DeleteReceiptRule`, `ses:DescribeReceiptRule`, `ses:DescribeReceiptRuleSet`).
 
 ### Generating Secrets
 

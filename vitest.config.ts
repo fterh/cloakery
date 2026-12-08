@@ -14,6 +14,9 @@ export default defineConfig({
       RP_ID: process.env.RP_ID,
       RP_NAME: process.env.RP_NAME,
       JWT_SECRET: "test-secret",
+      EMAIL_DOMAIN: "cloakery.io",
+      INBOUND_BUCKET: "test-inbound-bucket",
+      INBOUND_PREFIX: "inbound/",
     },
   },
 });
