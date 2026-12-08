@@ -9,6 +9,9 @@ import {
   getAliasesByUserId,
   updateAlias,
 } from "../lib/db.js";
+import { isValidAlias } from "../lib/validation.js";
+
+export { isValidAlias };
 
 // --- Helpers ---
 
@@ -30,11 +33,6 @@ const withAuth = (
     }
     return handler(userId, event);
   };
-};
-
-export const isValidAlias = (alias: string): boolean => {
-  const aliasRegex = /^(?=[a-z0-9_-]{1,64}$)[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
-  return aliasRegex.test(alias);
 };
 
 // --- Handlers ---

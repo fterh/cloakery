@@ -10,6 +10,7 @@ import type {
 import { makeJwt, makeJwtCookie } from "../lib/cookies.js";
 import { createUserWithPasskey, userExists } from "../lib/db.js";
 import { kv } from "../lib/kv.js";
+import { isValidEmail, isValidUsername } from "../lib/validation.js";
 
 const AUTH_CHALLENGE_TTL = 300; // 5-minute TTL
 const RP_ID = process.env.RP_ID;
@@ -34,6 +35,23 @@ export const options = async (
       return {
         statusCode: 400,
         body: JSON.stringify({ error: "email and username are required" }),
+      };
+    }
+
+    if (typeof username !== "string" || !isValidUsername(username)) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({
+          error:
+            "Invalid username format: use lowercase letters, numbers, and hyphens only",
+        }),
+      };
+    }
+
+    if (typeof email !== "string" || !isValidEmail(email)) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: "Invalid email format" }),
       };
     }
 

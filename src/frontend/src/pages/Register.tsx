@@ -2,6 +2,7 @@ import { startRegistration } from "@simplewebauthn/browser";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
+import { isValidEmail, isValidUsername } from "../lib/validation";
 
 export const Register = () => {
   const { loadMyDetails: refresh } = useAuth();
@@ -13,6 +14,11 @@ export const Register = () => {
     isError: boolean;
   } | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const usernameValid = isValidUsername(username);
+  const emailValid = isValidEmail(email);
+  const showUsernameError = username.length > 0 && !usernameValid;
+  const showEmailError = email.length > 0 && !emailValid;
 
   const setFeedback = (msg: string, isError = false) => {
     setStatus({ msg, isError });
@@ -96,10 +102,18 @@ export const Register = () => {
               id="username"
               type="text"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => setUsername(e.target.value.toLowerCase())}
               disabled={loading}
-              className="w-full px-4 py-2 bg-slate-900 border border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50"
+              className={`w-full px-4 py-2 bg-slate-900 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50 ${
+                showUsernameError ? "border-red-500" : "border-slate-700"
+              }`}
             />
+            {showUsernameError && (
+              <p className="mt-1 text-xs text-red-500">
+                Use 1–50 lowercase letters, numbers, and hyphens only (no
+                leading or trailing hyphens).
+              </p>
+            )}
           </div>
           <div>
             <label
@@ -114,13 +128,20 @@ export const Register = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
-              className="w-full px-4 py-2 bg-slate-900 border border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50"
+              className={`w-full px-4 py-2 bg-slate-900 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50 ${
+                showEmailError ? "border-red-500" : "border-slate-700"
+              }`}
             />
+            {showEmailError && (
+              <p className="mt-1 text-xs text-red-500">
+                Please enter a valid email address.
+              </p>
+            )}
           </div>
           <button
             type="button"
             onClick={handleRegister}
-            disabled={loading}
+            disabled={!usernameValid || !emailValid || loading}
             className="w-full py-3 bg-blue-600 hover:bg-blue-500 font-bold rounded-lg transition-colors text-white disabled:bg-blue-800 disabled:cursor-not-allowed"
           >
             {loading ? "Processing..." : "Register with Passkey"}
