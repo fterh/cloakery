@@ -28,6 +28,8 @@ interface MockAlias {
   alias: string;
   description: string | null;
   is_active: boolean;
+  emails_forwarded?: number;
+  spam_blocked?: number;
   created_at: string;
 }
 
@@ -35,11 +37,18 @@ const makeAlias = (
   alias: string,
   id = `id-${alias}`,
   description: string | null = null,
+  stats?: { emails_forwarded?: number; spam_blocked?: number },
 ): MockAlias => ({
   id,
   alias,
   description,
   is_active: true,
+  ...(stats?.emails_forwarded !== undefined && {
+    emails_forwarded: stats.emails_forwarded,
+  }),
+  ...(stats?.spam_blocked !== undefined && {
+    spam_blocked: stats.spam_blocked,
+  }),
   created_at: "2026-06-01T00:00:00.000Z",
 });
 
@@ -579,5 +588,31 @@ describe("Dashboard", () => {
     expect(
       (screen.getByLabelText("Edit description") as HTMLInputElement).value,
     ).toBe("Offline edit");
+  });
+
+  it("renders aggregated Emails Forwarded and Spam Blocked counts across aliases", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([
+        makeAlias("first", "alias-1", null, {
+          emails_forwarded: 12,
+          spam_blocked: 3,
+        }),
+        makeAlias("second", "alias-2", null, {
+          emails_forwarded: 5,
+          spam_blocked: 4,
+        }),
+      ]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("17")).toBeTruthy();
+    });
+
+    expect(screen.getByText("Emails Forwarded")).toBeTruthy();
+    expect(screen.getByText("7")).toBeTruthy();
+    expect(screen.getByText("Spam Blocked")).toBeTruthy();
   });
 });
