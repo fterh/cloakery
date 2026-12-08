@@ -4,8 +4,11 @@ import {
   encodeReplyTo,
   encodeStatelessSender,
   formatForwardFrom,
+  isSameEmailAddress,
   MAX_LOCAL_PART_LENGTH,
+  normalizeEmailAddress,
   parseInboundRecipient,
+  parseOutboundRecipient,
 } from "../address.js";
 
 describe("parseInboundRecipient", () => {
@@ -211,5 +214,247 @@ describe("formatForwardFrom", () => {
       "shop@bob.cloakery.io",
     );
     expect(unicode).toMatch(/^=\?UTF-8\?B\?.+\?= <shop@bob\.cloakery\.io>$/);
+  });
+});
+
+describe("normalizeEmailAddress and isSameEmailAddress", () => {
+  it("normalizes angle brackets, whitespace, and case", () => {
+    expect(normalizeEmailAddress("  <Alice.Smith@Example.COM> ")).toBe(
+      "alice.smith@example.com",
+    );
+    expect(
+      isSameEmailAddress(" <Alice@Example.COM> ", "alice@example.com"),
+    ).toBe(true);
+    expect(isSameEmailAddress("alice@example.com", "bob@example.com")).toBe(
+      false,
+    );
+    expect(isSameEmailAddress("", "alice@example.com")).toBe(false);
+    expect(isSameEmailAddress(undefined, "alice@example.com")).toBe(false);
+  });
+});
+
+describe("parseOutboundRecipient", () => {
+  it("parses and decodes a valid outbound reply address", () => {
+    const encoded = encodeStatelessSender("support@store.com");
+    expect(
+      parseOutboundRecipient(
+        `shopping+${encoded}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: true,
+      alias: "shopping",
+      username: "alice",
+      recipientEmail: "support@store.com",
+      rawEncoded: encoded,
+    });
+  });
+
+  it("normalizes uppercase characters, angle brackets, and leading-dot domain", () => {
+    const encoded = encodeStatelessSender("Billing@Vendor.COM");
+    expect(
+      parseOutboundRecipient(
+        ` <Shopping-1+${encoded.toUpperCase()}@Alice.Cloakery.IO> `,
+        ".Cloakery.io",
+      ),
+    ).toEqual({
+      ok: true,
+      alias: "shopping-1",
+      username: "alice",
+      recipientEmail: "billing@vendor.com",
+      rawEncoded: encoded,
+    });
+  });
+
+  it("round-trips decoded recipient emails containing '+' subaddressing and subdomains", () => {
+    const encoded = encodeStatelessSender("alice+billing@mail.sub.example.com");
+    expect(
+      parseOutboundRecipient(`shop+${encoded}@bob.cloakery.io`, "cloakery.io"),
+    ).toEqual({
+      ok: true,
+      alias: "shop",
+      username: "bob",
+      recipientEmail: "alice+billing@mail.sub.example.com",
+      rawEncoded: encoded,
+    });
+  });
+
+  it("allows Cloakery-to-Cloakery delivery to a different plain alias", () => {
+    const sameUserOtherAlias = encodeStatelessSender("other@alice.cloakery.io");
+    expect(
+      parseOutboundRecipient(
+        `shop+${sameUserOtherAlias}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: true,
+      alias: "shop",
+      username: "alice",
+      recipientEmail: "other@alice.cloakery.io",
+      rawEncoded: sameUserOtherAlias,
+    });
+
+    const otherUserAlias = encodeStatelessSender("news@bob.cloakery.io");
+    expect(
+      parseOutboundRecipient(
+        `shop+${otherUserAlias}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: true,
+      alias: "shop",
+      username: "alice",
+      recipientEmail: "news@bob.cloakery.io",
+      rawEncoded: otherUserAlias,
+    });
+  });
+
+  it("isolates prod from dev subdomains", () => {
+    const encoded = encodeStatelessSender("friend@example.com");
+    expect(
+      parseOutboundRecipient(
+        `shop+${encoded}@alice.dev.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toBeNull();
+    expect(
+      parseOutboundRecipient(
+        `shop+${encoded}@alice.dev.cloakery.io`,
+        "dev.cloakery.io",
+      ),
+    ).toEqual({
+      ok: true,
+      alias: "shop",
+      username: "alice",
+      recipientEmail: "friend@example.com",
+      rawEncoded: encoded,
+    });
+  });
+
+  it("decodes statelessly without truncation when local-part exceeds 64 chars and supports 1-char alias/username", () => {
+    const longEmail =
+      "very.long.sender.address@some-long-corporate-domain.example.com";
+    const encoded = encodeStatelessSender(longEmail);
+    const localPart = `a+${encoded}`;
+    expect(localPart.length).toBeGreaterThan(MAX_LOCAL_PART_LENGTH);
+
+    expect(
+      parseOutboundRecipient(`${localPart}@u.cloakery.io`, "cloakery.io"),
+    ).toEqual({
+      ok: true,
+      alias: "a",
+      username: "u",
+      recipientEmail: longEmail,
+      rawEncoded: encoded,
+    });
+  });
+
+  it("returns null for plain inbound addresses, invalid aliases/usernames, root domains, and unrelated domains", () => {
+    const encoded = encodeStatelessSender("a@b.com");
+    expect(
+      parseOutboundRecipient("shopping@alice.cloakery.io", "cloakery.io"),
+    ).toBeNull();
+    expect(
+      parseOutboundRecipient(`+${encoded}@alice.cloakery.io`, "cloakery.io"),
+    ).toBeNull();
+    expect(
+      parseOutboundRecipient(
+        `-bad+${encoded}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toBeNull();
+    expect(
+      parseOutboundRecipient(`shop+${encoded}@-bad.cloakery.io`, "cloakery.io"),
+    ).toBeNull();
+    expect(
+      parseOutboundRecipient(`shop+${encoded}@cloakery.io`, "cloakery.io"),
+    ).toBeNull();
+    expect(
+      parseOutboundRecipient(`shop+${encoded}@alice.other.com`, "cloakery.io"),
+    ).toBeNull();
+    expect(parseOutboundRecipient("not-an-email", "cloakery.io")).toBeNull();
+  });
+
+  it("returns ok:false error details for malformed payloads and self-loops", () => {
+    expect(
+      parseOutboundRecipient("shop+@alice.cloakery.io", "cloakery.io"),
+    ).toEqual({
+      ok: false,
+      alias: "shop",
+      username: "alice",
+      rawEncoded: "",
+      errorReason: "Missing encoded recipient in reply address",
+    });
+
+    const encoded = encodeStatelessSender("a@b.com");
+    expect(
+      parseOutboundRecipient(
+        `shop+${encoded}+extra@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: false,
+      alias: "shop",
+      username: "alice",
+      rawEncoded: `${encoded}+extra`,
+      errorReason: "Invalid reply address format: multiple '+' separators",
+    });
+
+    for (const bad of ["a", "bad=zz", "invalid1", "089"]) {
+      expect(
+        parseOutboundRecipient(`shop+${bad}@alice.cloakery.io`, "cloakery.io"),
+      ).toEqual({
+        ok: false,
+        alias: "shop",
+        username: "alice",
+        rawEncoded: bad,
+        errorReason: "Invalid encoded recipient in reply address",
+      });
+    }
+
+    const nonEmail = encodeStatelessSender("not-an-email\r\nBcc: evil@x.com");
+    expect(
+      parseOutboundRecipient(
+        `shop+${nonEmail}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: false,
+      alias: "shop",
+      username: "alice",
+      rawEncoded: nonEmail,
+      errorReason: "Decoded recipient is not a valid email address",
+    });
+
+    const selfAlias = encodeStatelessSender("shop@alice.cloakery.io");
+    expect(
+      parseOutboundRecipient(
+        `shop+${selfAlias}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: false,
+      alias: "shop",
+      username: "alice",
+      rawEncoded: selfAlias,
+      errorReason: "Cannot send an outbound email to the same alias",
+    });
+
+    const encodedLoop = encodeStatelessSender(
+      `other+${encoded}@bob.cloakery.io`,
+    );
+    expect(
+      parseOutboundRecipient(
+        `shop+${encodedLoop}@alice.cloakery.io`,
+        "cloakery.io",
+      ),
+    ).toEqual({
+      ok: false,
+      alias: "shop",
+      username: "alice",
+      rawEncoded: encodedLoop,
+      errorReason:
+        "Cannot send an outbound email to another encoded reply address",
+    });
   });
 });
