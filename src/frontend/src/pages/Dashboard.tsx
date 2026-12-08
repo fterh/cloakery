@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/AuthContext";
+import { generateUniqueAlias, normalizeAliasInput } from "../lib/aliases";
 
 interface Alias {
   id: string;
@@ -16,23 +17,35 @@ export const Dashboard = () => {
   const [newAliasName, setNewAliasName] = useState("");
   const [newAliasDesc, setNewAliasDesc] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const hasInitializedAliasRef = useRef(false);
 
-  const fetchAliases = useCallback(async () => {
+  const fetchAliases = useCallback(async (): Promise<Alias[] | null> => {
     try {
       const resp = await fetch("/aliases");
       if (resp.ok) {
-        const data = await resp.json();
+        const data: Alias[] = await resp.json();
         setAliases(data);
+        return data;
       }
     } catch (err) {
       console.error("Failed to fetch aliases", err);
     } finally {
       setLoading(false);
     }
+    return null;
   }, []);
 
   useEffect(() => {
-    fetchAliases();
+    void (async () => {
+      const data = await fetchAliases();
+      if (!hasInitializedAliasRef.current) {
+        hasInitializedAliasRef.current = true;
+        const slug = generateUniqueAlias((data ?? []).map((a) => a.alias));
+        if (slug) {
+          setNewAliasName(slug);
+        }
+      }
+    })();
   }, [fetchAliases]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -47,15 +60,37 @@ export const Dashboard = () => {
         }),
       });
       if (resp.ok) {
-        setNewAliasName("");
         setNewAliasDesc("");
-        fetchAliases();
+        const updated = await fetchAliases();
+        const existingNames = updated
+          ? updated.map((a) => a.alias)
+          : [...aliases.map((a) => a.alias), newAliasName];
+        const nextSlug = generateUniqueAlias(existingNames);
+        if (nextSlug) {
+          setNewAliasName(nextSlug);
+        } else {
+          setNewAliasName("");
+          setError(
+            "Failed to generate a unique alias locally. Please try again.",
+          );
+        }
       } else {
         const data = await resp.json();
         setError(data.error || "Failed to create alias");
       }
     } catch {
       setError("Network error");
+    }
+  };
+
+  const handleGenerate = () => {
+    const slug = generateUniqueAlias(aliases.map((a) => a.alias));
+
+    if (slug) {
+      setNewAliasName(slug);
+      setError(null);
+    } else {
+      setError("Failed to generate a unique alias locally. Please try again.");
     }
   };
 
@@ -112,14 +147,25 @@ export const Dashboard = () => {
       <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl mb-8">
         <h2 className="text-xl font-bold text-white mb-4">Create Alias</h2>
         <form onSubmit={handleCreate} className="flex flex-col gap-4">
-          <input
-            type="text"
-            placeholder="Alias name"
-            className="p-2 rounded bg-slate-900 border border-slate-700 text-white"
-            value={newAliasName}
-            onChange={(e) => setNewAliasName(e.target.value)}
-            required
-          />
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Alias name"
+              className="flex-1 p-2 rounded bg-slate-900 border border-slate-700 text-white"
+              value={newAliasName}
+              onChange={(e) =>
+                setNewAliasName(normalizeAliasInput(e.target.value))
+              }
+              required
+            />
+            <button
+              type="button"
+              onClick={handleGenerate}
+              className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded font-bold text-white transition-colors"
+            >
+              Regenerate
+            </button>
+          </div>
           <input
             type="text"
             placeholder="Description (optional)"

@@ -4,7 +4,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/backend/src/**/*.test.ts"],
+    include: [
+      "src/backend/src/**/*.test.ts",
+      "src/frontend/src/**/*.test.{ts,tsx}",
+    ],
     env: {
       TABLE_NAME: "test-table",
       DATABASE_URL: "postgres://user:pass@localhost:5432/db",
