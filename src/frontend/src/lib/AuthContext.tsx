@@ -4,15 +4,17 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
+import {
+  type CachedUser,
+  clearCache,
+  getCachedUser,
+  setCachedUser,
+} from "./cache";
 
-interface User {
-  id: string;
-  username: string;
-  email: string;
-  emailDomain?: string;
-}
+type User = CachedUser;
 
 interface AuthContextType {
   isLoading: boolean;
@@ -24,23 +26,34 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialCachedUser] = useState<User | null>(() => getCachedUser());
+  const [user, setUser] = useState<User | null>(initialCachedUser);
+  const [loading, setLoading] = useState(initialCachedUser === null);
+  const authEpochRef = useRef(0);
 
   const loadMyDetails = useCallback(async () => {
+    const epoch = ++authEpochRef.current;
     try {
       const resp = await fetch("/auth/me");
+      if (epoch !== authEpochRef.current) return;
+
       if (resp.ok) {
-        const data = await resp.json();
+        const data: User = await resp.json();
+        if (epoch !== authEpochRef.current) return;
         setUser(data);
+        setCachedUser(data);
       } else {
+        clearCache();
         setUser(null);
       }
     } catch (err) {
+      if (epoch !== authEpochRef.current) return;
       console.error("Auth refresh failed: ", err);
-      setUser(null);
+      // Keep cached user state on transient network failures
     } finally {
-      setLoading(false);
+      if (epoch === authEpochRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -49,9 +62,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [loadMyDetails]);
 
   const logout = async () => {
+    authEpochRef.current++;
+    clearCache();
+    setUser(null);
+    setLoading(false);
     try {
       await fetch("/auth/logout", { method: "POST" });
-      setUser(null);
     } catch (err) {
       console.error("Logout failed: ", err);
     }
