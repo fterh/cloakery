@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { generateUniqueAlias, normalizeAliasInput } from "../aliases";
+import {
+  generateUniqueAlias,
+  hasAliasConflict,
+  normalizeAliasInput,
+} from "../aliases";
 
 describe("normalizeAliasInput", () => {
   it("keeps lowercase input unchanged", () => {
@@ -46,5 +50,24 @@ describe("generateUniqueAlias", () => {
 
     expect(generateUniqueAlias(["taken-slug"], 10, generator)).toBeNull();
     expect(generator).toHaveBeenCalledTimes(10);
+  });
+});
+
+describe("hasAliasConflict", () => {
+  it("returns true when alias matches an existing alias", () => {
+    expect(hasAliasConflict("shopping", ["shopping", "work"])).toBe(true);
+  });
+
+  it("returns false when alias does not match any existing alias", () => {
+    expect(hasAliasConflict("travel", ["shopping", "work"])).toBe(false);
+  });
+
+  it("matches case-insensitively", () => {
+    expect(hasAliasConflict("SHOPPING", ["shopping"])).toBe(true);
+    expect(hasAliasConflict("shopping", ["Shopping"])).toBe(true);
+  });
+
+  it("returns false for an empty string", () => {
+    expect(hasAliasConflict("", ["shopping", ""])).toBe(false);
   });
 });

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/AuthContext";
-import { generateUniqueAlias, normalizeAliasInput } from "../lib/aliases";
+import {
+  generateUniqueAlias,
+  hasAliasConflict,
+  normalizeAliasInput,
+} from "../lib/aliases";
 
 interface Alias {
   id: string;
@@ -117,6 +121,10 @@ export const Dashboard = () => {
   };
 
   const activeCount = aliases.filter((a) => a.is_active).length;
+  const isConflict = hasAliasConflict(
+    newAliasName,
+    aliases.map((a) => a.alias),
+  );
 
   return (
     <div className="w-full max-w-4xl mx-auto text-left py-12">
@@ -148,34 +156,50 @@ export const Dashboard = () => {
         <h2 className="text-xl font-bold text-white mb-4">Create Alias</h2>
         <form onSubmit={handleCreate} className="flex flex-col gap-4">
           <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Alias name"
-              className="flex-1 p-2 rounded bg-slate-900 border border-slate-700 text-white"
-              value={newAliasName}
-              onChange={(e) =>
-                setNewAliasName(normalizeAliasInput(e.target.value))
-              }
-              required
-            />
+            <div className="flex-1 relative">
+              <input
+                type="text"
+                placeholder="Alias name"
+                className={`w-full p-2 rounded bg-slate-900 border text-white transition-colors ${
+                  isConflict ? "border-red-500" : "border-slate-700"
+                }`}
+                value={newAliasName}
+                onChange={(e) =>
+                  setNewAliasName(normalizeAliasInput(e.target.value))
+                }
+                required
+              />
+              {isConflict && (
+                <div className="absolute left-0 -bottom-5 text-red-500 text-xs">
+                  This alias is already taken.
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={handleGenerate}
-              className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded font-bold text-white transition-colors"
+              className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded font-bold text-white transition-colors h-[42px]"
             >
               Regenerate
             </button>
           </div>
-          <input
-            type="text"
-            placeholder="Description (optional)"
-            className="p-2 rounded bg-slate-900 border border-slate-700 text-white"
-            value={newAliasDesc}
-            onChange={(e) => setNewAliasDesc(e.target.value)}
-          />
+          <div className={isConflict ? "mt-2" : ""}>
+            <input
+              type="text"
+              placeholder="Description (optional)"
+              className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+              value={newAliasDesc}
+              onChange={(e) => setNewAliasDesc(e.target.value)}
+            />
+          </div>
           <button
             type="submit"
-            className="px-4 py-2 bg-blue-600 rounded font-bold text-white"
+            disabled={isConflict}
+            className={`px-4 py-2 rounded font-bold text-white transition-colors ${
+              isConflict
+                ? "bg-slate-700 cursor-not-allowed opacity-50"
+                : "bg-blue-600 hover:bg-blue-500"
+            }`}
           >
             Create
           </button>

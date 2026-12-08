@@ -4,6 +4,15 @@ export const normalizeAliasInput = (value: string): string => {
   return value.toLowerCase();
 };
 
+export const hasAliasConflict = (
+  candidate: string,
+  existingAliases: string[],
+): boolean => {
+  if (!candidate) return false;
+  const normalized = candidate.toLowerCase();
+  return existingAliases.some((a) => a.toLowerCase() === normalized);
+};
+
 export const generateUniqueAlias = (
   existingAliases: string[],
   maxAttempts = 10,
