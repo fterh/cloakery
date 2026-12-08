@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,19 +9,17 @@ import {
 } from "@testing-library/react";
 import { generateSlug } from "random-word-slugs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ALIASES_CACHE_KEY, setCachedAliases } from "../../lib/cache";
 import { Dashboard } from "../Dashboard";
 
 vi.mock("random-word-slugs", () => ({
   generateSlug: vi.fn(),
 }));
 
+const mockUseAuth = vi.fn();
+
 vi.mock("../../lib/AuthContext", () => ({
-  useAuth: () => ({
-    user: { id: "user-1", username: "alice", email: "alice@example.com" },
-    isLoading: false,
-    loadMyDetails: vi.fn(),
-    logout: vi.fn(),
-  }),
+  useAuth: () => mockUseAuth(),
 }));
 
 interface MockAlias {
@@ -60,13 +59,22 @@ const jsonResponse = (data: unknown, status = 200) =>
 
 describe("Dashboard", () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
+    mockUseAuth.mockReturnValue({
+      user: { id: "user-1", username: "alice", email: "alice@example.com" },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
   });
 
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it("pre-populates a generated lowercase slug on initial load when there are no existing aliases", async () => {
@@ -614,5 +622,396 @@ describe("Dashboard", () => {
     expect(screen.getByText("Emails Forwarded")).toBeTruthy();
     expect(screen.getByText("7")).toBeTruthy();
     expect(screen.getByText("Spam Blocked")).toBeTruthy();
+  });
+
+  it("renders alias domain using user.emailDomain when provided", async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+        emailDomain: "dev.cloakery.io",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("@alice.dev.cloakery.io")).toBeTruthy();
+    });
+  });
+
+  it("falls back to cloakery.io when user.emailDomain is undefined", async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("@alice.cloakery.io")).toBeTruthy();
+    });
+  });
+
+  it("hydrates cached aliases and stats immediately while GET /aliases is pending, then updates UI and cache", async () => {
+    const cached = [
+      makeAlias("cached-one", "alias-1", "Cached desc", {
+        emails_forwarded: 11,
+        spam_blocked: 2,
+      }),
+    ];
+    const fresh = [
+      makeAlias("cached-one", "alias-1", "Cached desc", {
+        emails_forwarded: 15,
+        spam_blocked: 4,
+      }),
+      makeAlias("fresh-two", "alias-2", "New alias", {
+        emails_forwarded: 3,
+        spam_blocked: 1,
+      }),
+    ];
+    setCachedAliases(cached);
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<Dashboard />);
+
+    expect(screen.queryByText("Loading...")).toBeNull();
+    expect(screen.getByText("cached-one")).toBeTruthy();
+    expect(screen.getByText("11")).toBeTruthy();
+    expect(screen.getByText("2")).toBeTruthy();
+    expect(screen.getByText("1")).toBeTruthy();
+
+    await act(async () => {
+      resolveFetch(jsonResponse(fresh));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("fresh-two")).toBeTruthy();
+    });
+    expect(screen.getByText("18")).toBeTruthy();
+    expect(screen.getByText("5")).toBeTruthy();
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(fresh);
+  });
+
+  it("shows Loading... on cold start and persists fetched aliases to localStorage", async () => {
+    const fresh = [
+      makeAlias("first", "alias-1", "Work", {
+        emails_forwarded: 6,
+        spam_blocked: 1,
+      }),
+    ];
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<Dashboard />);
+
+    expect(screen.getByText("Loading...")).toBeTruthy();
+
+    await act(async () => {
+      resolveFetch(jsonResponse(fresh));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("first")).toBeTruthy();
+    });
+    expect(screen.queryByText("Loading...")).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(fresh);
+  });
+
+  it("syncs localStorage cache after create, toggle, edit description, and delete", async () => {
+    const initial = [makeAlias("shopping", "alias-1", "Old desc")];
+    const afterCreate = [...initial, makeAlias("travel", "alias-2", "Flights")];
+    const afterToggle = [{ ...initial[0], is_active: false }, afterCreate[1]];
+    const afterEdit = [
+      { ...afterToggle[0], description: "Updated desc" },
+      afterCreate[1],
+    ];
+    const afterDelete = [afterCreate[1]];
+
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(initial))
+      .mockResolvedValueOnce(jsonResponse({ id: "alias-2" }, 201))
+      .mockResolvedValueOnce(jsonResponse(afterCreate))
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(jsonResponse(afterToggle))
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(jsonResponse(afterEdit))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(afterDelete));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+    vi.stubGlobal("confirm", vi.fn().mockReturnValue(true));
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(initial);
+
+    // Create
+    fireEvent.change(screen.getByPlaceholderText("Alias name"), {
+      target: { value: "travel" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Description (optional)"), {
+      target: { value: "Flights" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      expect(screen.getByText("travel")).toBeTruthy();
+    });
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(afterCreate);
+
+    // Toggle first alias
+    const shoppingToggle = screen
+      .getByText("shopping")
+      .closest("div.p-4")
+      ?.querySelector("button") as HTMLButtonElement;
+    fireEvent.click(shoppingToggle);
+    await waitFor(() => {
+      expect(
+        JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+      ).toEqual(afterToggle);
+    });
+
+    // Edit description
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    fireEvent.change(screen.getByLabelText("Edit description"), {
+      target: { value: "Updated desc" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.getByText("Updated desc")).toBeTruthy();
+    });
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(afterEdit);
+
+    // Delete first alias
+    const deleteButtons = screen.getAllByTitle("Delete alias");
+    fireEvent.click(deleteButtons[0] as HTMLButtonElement);
+    await waitFor(() => {
+      expect(screen.queryByText("shopping")).toBeNull();
+    });
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(afterDelete);
+  });
+
+  it("renders No aliases yet. immediately for empty cached array [] while re-fetching", async () => {
+    setCachedAliases([]);
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<Dashboard />);
+
+    expect(screen.queryByText("Loading...")).toBeNull();
+    expect(screen.getByText("No aliases yet.")).toBeTruthy();
+
+    const serverAliases = [makeAlias("from-server", "alias-1")];
+    await act(async () => {
+      resolveFetch(jsonResponse(serverAliases));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("from-server")).toBeTruthy();
+    });
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(serverAliases);
+  });
+
+  it("replaces cached rows and resets stats when server returns empty array []", async () => {
+    setCachedAliases([
+      makeAlias("old-alias", "alias-1", null, {
+        emails_forwarded: 9,
+        spam_blocked: 3,
+      }),
+    ]);
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse([]));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    expect(screen.getByText("old-alias")).toBeTruthy();
+    expect(screen.getByText("9")).toBeTruthy();
+
+    await waitFor(() => {
+      expect(screen.getByText("No aliases yet.")).toBeTruthy();
+    });
+    expect(screen.queryByText("old-alias")).toBeNull();
+    expect(screen.getAllByText("0").length).toBe(3);
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual([]);
+  });
+
+  it("defaults omitted optional stats in cached aliases to 0 and updates from server", async () => {
+    setCachedAliases([makeAlias("minimal", "alias-1", null)]);
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<Dashboard />);
+
+    expect(screen.getByText("minimal")).toBeTruthy();
+    expect(screen.getByText("1")).toBeTruthy();
+    expect(screen.getAllByText("0").length).toBe(2);
+
+    const updated = [
+      makeAlias("minimal", "alias-1", null, {
+        emails_forwarded: 8,
+        spam_blocked: 2,
+      }),
+    ];
+    await act(async () => {
+      resolveFetch(jsonResponse(updated));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("8")).toBeTruthy();
+    });
+    expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  it("clears corrupted alias cache on mount, shows Loading..., and repopulates from server", async () => {
+    localStorage.setItem(ALIASES_CACHE_KEY, "{broken-json");
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<Dashboard />);
+
+    expect(localStorage.getItem(ALIASES_CACHE_KEY)).toBeNull();
+    expect(screen.getByText("Loading...")).toBeTruthy();
+
+    const fresh = [makeAlias("recovered", "alias-1")];
+    await act(async () => {
+      resolveFetch(jsonResponse(fresh));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("recovered")).toBeTruthy();
+    });
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(fresh);
+  });
+
+  it("retains cached aliases and stats when GET /aliases returns 500 or rejects", async () => {
+    const cached = [
+      makeAlias("persisted", "alias-1", "Keep showing", {
+        emails_forwarded: 14,
+        spam_blocked: 5,
+      }),
+    ];
+    setCachedAliases(cached);
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    // Case 1: HTTP 500
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }));
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/aliases");
+    });
+    expect(screen.getByText("persisted")).toBeTruthy();
+    expect(screen.getByText("14")).toBeTruthy();
+    expect(screen.getByText("5")).toBeTruthy();
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(cached);
+
+    cleanup();
+    vi.clearAllMocks();
+
+    // Case 2: Network rejection
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("Offline"));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/aliases");
+    });
+    expect(screen.getByText("persisted")).toBeTruthy();
+    expect(screen.getByText("14")).toBeTruthy();
+    expect(
+      JSON.parse(localStorage.getItem(ALIASES_CACHE_KEY) || "null"),
+    ).toEqual(cached);
+  });
+
+  it("renders aliases from server even when localStorage throws", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("resilient", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("resilient")).toBeTruthy();
+    });
   });
 });

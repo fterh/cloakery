@@ -5,21 +5,24 @@ import {
   hasAliasConflict,
   normalizeAliasInput,
 } from "../lib/aliases";
+import {
+  type CachedAlias,
+  getCachedAliases,
+  setCachedAliases,
+} from "../lib/cache";
 
-interface Alias {
-  id: string;
-  alias: string;
-  description: string | null;
-  is_active: boolean;
-  emails_forwarded?: number;
-  spam_blocked?: number;
-  created_at: string;
-}
+type Alias = CachedAlias;
 
 export const Dashboard = () => {
   const { user } = useAuth();
-  const [aliases, setAliases] = useState<Alias[]>([]);
-  const [loading, setLoading] = useState(true);
+  const emailDomain = user?.emailDomain || "cloakery.io";
+  const [initialCachedAliases] = useState<Alias[] | null>(() =>
+    getCachedAliases(),
+  );
+  const [aliases, setAliases] = useState<Alias[]>(
+    () => initialCachedAliases ?? [],
+  );
+  const [loading, setLoading] = useState(() => initialCachedAliases === null);
   const [newAliasName, setNewAliasName] = useState("");
   const [newAliasDesc, setNewAliasDesc] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +38,7 @@ export const Dashboard = () => {
       if (resp.ok) {
         const data: Alias[] = await resp.json();
         setAliases(data);
+        setCachedAliases(data);
         return data;
       }
     } catch (err) {
@@ -94,6 +98,7 @@ export const Dashboard = () => {
   };
 
   const handleGenerate = () => {
+    hasInitializedAliasRef.current = true;
     const slug = generateUniqueAlias(aliases.map((a) => a.alias));
 
     if (slug) {
@@ -227,9 +232,10 @@ export const Dashboard = () => {
                   isConflict ? "border-red-500" : "border-slate-700"
                 }`}
                 value={newAliasName}
-                onChange={(e) =>
-                  setNewAliasName(normalizeAliasInput(e.target.value))
-                }
+                onChange={(e) => {
+                  hasInitializedAliasRef.current = true;
+                  setNewAliasName(normalizeAliasInput(e.target.value));
+                }}
                 required
               />
               {isConflict && (
@@ -290,7 +296,7 @@ export const Dashboard = () => {
                     {a.alias}
                   </span>
                   <span className="text-slate-500 font-medium">
-                    @{user?.username}.cloakery.io
+                    @{user?.username}.{emailDomain}
                   </span>
                 </div>
                 {editingAliasId === a.id ? (

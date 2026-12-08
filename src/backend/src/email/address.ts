@@ -1,4 +1,4 @@
-import { isValidAlias } from "../aliases/index.js";
+import { isValidAlias, isValidUsername } from "../lib/validation.js";
 
 export const MAX_LOCAL_PART_LENGTH = 64;
 
@@ -69,11 +69,7 @@ export const parseInboundRecipient = (
   }
 
   const username = domainPart.slice(0, -(baseDomain.length + 1));
-  if (
-    !username ||
-    username.includes(".") ||
-    !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(username)
-  ) {
+  if (!isValidUsername(username)) {
     return null;
   }
 

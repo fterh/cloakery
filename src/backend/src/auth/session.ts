@@ -26,12 +26,19 @@ export const me = async (
     };
   }
 
+  const emailDomain =
+    process.env.EMAIL_DOMAIN ||
+    (process.env.RP_ID && process.env.RP_ID !== "localhost"
+      ? process.env.RP_ID
+      : "cloakery.io");
+
   return {
     statusCode: 200,
     body: JSON.stringify({
       id: user.id,
       username: user.username,
       email: user.email,
+      emailDomain,
     }),
   };
 };

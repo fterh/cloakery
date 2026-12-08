@@ -96,6 +96,73 @@ describe("register.options", () => {
       300,
     );
   });
+
+  it("should accept valid hyphenated username", async () => {
+    vi.mocked(userExists).mockResolvedValue(false);
+    vi.mocked(generateRegistrationOptions).mockResolvedValue({
+      challenge: "mock-challenge",
+      rp: { name: "Cloakery", id: "cloakery.io" },
+      user: {
+        id: "mock-user-id",
+        name: "test@example.com",
+        displayName: "fterh-dev",
+      },
+      pubKeyCredParams: [],
+    });
+
+    const event = {
+      body: JSON.stringify({
+        email: "test@example.com",
+        username: "fterh-dev",
+      }),
+    } as APIGatewayProxyEventV2;
+
+    const result = (await options(event)) as APIGatewayProxyStructuredResultV2;
+
+    expect(result.statusCode).toBe(200);
+    expect(userExists).toHaveBeenCalledWith("test@example.com", "fterh-dev");
+  });
+
+  it.each([
+    "fterh_dev",
+    "Alice",
+    "-alice",
+    "alice-",
+    "a.b",
+  ])("should return 400 for invalid username %s without calling userExists", async (invalidUsername) => {
+    const event = {
+      body: JSON.stringify({
+        email: "test@example.com",
+        username: invalidUsername,
+      }),
+    } as APIGatewayProxyEventV2;
+
+    const result = (await options(event)) as APIGatewayProxyStructuredResultV2;
+
+    expect(result.statusCode).toBe(400);
+    expect(JSON.parse(result.body || "{}").error).toBe(
+      "Invalid username format: use lowercase letters, numbers, and hyphens only",
+    );
+    expect(userExists).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "not-an-email",
+    "a@bad_domain.com",
+  ])("should return 400 for invalid email %s without calling userExists", async (invalidEmail) => {
+    const event = {
+      body: JSON.stringify({
+        email: invalidEmail,
+        username: "testuser",
+      }),
+    } as APIGatewayProxyEventV2;
+
+    const result = (await options(event)) as APIGatewayProxyStructuredResultV2;
+
+    expect(result.statusCode).toBe(400);
+    expect(JSON.parse(result.body || "{}").error).toBe("Invalid email format");
+    expect(userExists).not.toHaveBeenCalled();
+  });
 });
 
 describe("register.verify", () => {

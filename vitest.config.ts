@@ -8,6 +8,7 @@ export default defineConfig({
       "src/backend/src/**/*.test.ts",
       "src/frontend/src/**/*.test.{ts,tsx}",
     ],
+    setupFiles: ["src/frontend/src/testSetup.ts"],
     env: {
       TABLE_NAME: "test-table",
       DATABASE_URL: "postgres://user:pass@localhost:5432/db",
