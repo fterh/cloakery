@@ -147,18 +147,13 @@ functions:
   ensureSesRuleSet:
     handler: src/backend/src/email/sesRuleSet.handler
 
-  # Inbound Email Pipeline
-  inboundProcessor:
-    handler: src/backend/src/email/inbound.handler
+  # Unified Email Pipeline (Inbound & Outbound)
+  emailProcessor:
+    handler: src/backend/src/email/handler.handler
     environment:
       EMAIL_DOMAIN: ${param:domain, 'cloakery.io'}
       INBOUND_BUCKET: !Ref InboundEmailBucket
       INBOUND_PREFIX: inbound/
-
-  # Outbound Email Pipeline
-  outboundProcessor:
-    handler: src/backend/src/email/outbound.handler
-    # SES triggers will be added here
 
 resources:
   Resources:
@@ -222,10 +217,10 @@ resources:
                   AWS:SourceAccount: !Ref AWS::AccountId
                   AWS:SourceArn: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${param:ses_rule_set_name, 'cloakery-inbound'}:receipt-rule/${self:service}-${sls:stage}-inbound"
 
-    InboundProcessorSesPermission:
+    EmailProcessorSesPermission:
       Type: AWS::Lambda::Permission
       Properties:
-        FunctionName: !GetAtt InboundProcessorLambdaFunction.Arn
+        FunctionName: !GetAtt EmailProcessorLambdaFunction.Arn
         Action: lambda:InvokeFunction
         Principal: ses.amazonaws.com
         SourceAccount: !Ref AWS::AccountId
@@ -236,7 +231,7 @@ resources:
       DependsOn:
         - EnsureSesRuleSet
         - InboundEmailBucketPolicy
-        - InboundProcessorSesPermission
+        - EmailProcessorSesPermission
       Properties:
         RuleSetName: ${param:ses_rule_set_name, 'cloakery-inbound'}
         Rule:
@@ -251,7 +246,7 @@ resources:
                 BucketName: !Ref InboundEmailBucket
                 ObjectKeyPrefix: inbound/
             - LambdaAction:
-                FunctionArn: !GetAtt InboundProcessorLambdaFunction.Arn
+                FunctionArn: !GetAtt EmailProcessorLambdaFunction.Arn
                 InvocationType: Event
 
     StaticSiteBucket:

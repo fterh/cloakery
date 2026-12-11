@@ -22,8 +22,8 @@ The infrastructure is entirely AWS-native, utilizing serverless components to en
 * **Backend API:** Amazon API Gateway \+ AWS Lambda (RESTful endpoints)  
 * **Relational Database:** Amazon RDS (PostgreSQL)
 * **Key-Value Store:** Amazon DynamoDB (Ephemeral data and fast-access settings)
-* **Inbound Email Pipeline:** Amazon SES Inbound Routing -> AWS Lambda
-* **Outbound Email Pipeline:** AWS Lambda -> Amazon SES Outbound
+* **Inbound Email Pipeline:** Amazon SES Inbound Routing -> Unified Email Processor Lambda -> Amazon SES
+* **Outbound Email Pipeline:** Amazon SES Inbound Routing (Reply Address) -> Unified Email Processor Lambda -> Amazon SES Outbound
 
 ## **3\. Data Model**
 
@@ -108,16 +108,17 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 
 ### **5.2 Outbound Routing (Replying)**
 
-1. **Trigger:** User replies to a forwarded email. The message is sent to `{alias}+{encoded_sender_email}@{username}.cloakery.io`.  
-2. **Ingestion:** SES Inbound Rule triggers the Outbound Lambda Processor.  
+1. **Trigger:** User replies to a forwarded email. The message is sent to `{alias}+{encoded_sender_email}@{username}.cloakery.io` (using unpadded lowercase base32 encoding).  
+2. **Ingestion:** The shared SES Inbound Rule stages the message in S3 and triggers the unified Email Processor Lambda, which routes recipients containing `+` in the local-part to the outbound pipeline.  
 3. **Extraction & Validation:**  
-   * Lambda extracts the alias and encoded\_sender\_email from the recipient address.  
-   * Validates that the sender (the user's real email) owns the alias.  
+   * Lambda extracts `alias`, `username`, and strictly stateless `encoded_sender_email` from the recipient address, decoding and validating the external target email (and blocking self-loops).  
+   * Verifies that the alias exists and is active (`is_active == TRUE`), spam/virus verdicts pass, and a single `From` header matches the user's registered `real_email` with passing DMARC or aligned SPF authentication.  
 4. **Transformation:**  
-   * Decodes the original external sender's email.  
-   * Strips internal Cloakery forwarding headers and metadata from the payload.  
-   * Mutates the From header to be `alias@username.cloakery.io`. 
-5. **Dispatch:** Lambda utilizes SES Outbound to deliver the reply to the external recipient.
+   * Applies a strict privacy header allowlist (preserving threading/content headers such as `Subject`, `Date`, `MIME-Version`, `Content-Type`, `Content-Transfer-Encoding`, `In-Reply-To`, and `References`) and strips all routing, client, and provider headers (`Received`, `Return-Path`, `Reply-To`, `Cc`, `Bcc`, `DKIM-Signature`, `X-*`, etc.).  
+   * Sets `From` strictly to `{alias}@{username}.cloakery.io` (no display name), `To` to the decoded external recipient, and generates a fresh `Message-ID` on `{username}.cloakery.io`.  
+5. **Dispatch & Error Handling:**  
+   * Lambda utilizes SES Outbound to deliver the reply to the external recipient (without modifying inbound forwarding/blocked counters).  
+   * Unauthorized/spoofed attempts on `{alias}+{encoded}@{username}.cloakery.io`, direct sends from the user's registered email to `{alias}@{username}.cloakery.io`, and other outbound failures (paused alias, malformed reply address, spam/virus block, SES error) are aborted/dropped externally, logged to CloudWatch, and reported to the user's registered `real_email` via a plain-text notification email. Unknown aliases are dropped and logged silently.
 
 ## **6\. Implementation Phases**
 
@@ -135,7 +136,9 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 5. **Phase 5: Inbound Email Pipeline**  
    * Develop Lambda encoding logic, SES forwarding, and fallback attachment error-handling.  
 6. **Phase 6: Outbound Email Pipeline**  
-   * Develop Lambda decoding logic, header stripping, and secure outbound SES routing.
+   * Develop stateless Lambda decoding logic, sender anti-spoofing verification, strict privacy header allowlist rewriting, error notifications, and unified SES Lambda routing.
+7. **Phase 7: Initiating New ("Cold") Outbound Emails (Follow-up)**  
+   * Add a Dashboard reverse-alias address generator computing `{alias}+{encoded_recipient}@{username}.cloakery.io` so users can initiate new outbound conversations from any alias using their regular mail client.
 
 ## **7\. Development & Operations**
 

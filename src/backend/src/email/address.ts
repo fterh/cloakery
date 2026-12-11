@@ -1,4 +1,8 @@
-import { isValidAlias, isValidUsername } from "../lib/validation.js";
+import {
+  isValidAlias,
+  isValidEmail,
+  isValidUsername,
+} from "../lib/validation.js";
 
 export const MAX_LOCAL_PART_LENGTH = 64;
 
@@ -6,6 +10,23 @@ export interface InboundRecipient {
   alias: string;
   username: string;
 }
+
+export type OutboundRecipientParseResult =
+  | {
+      ok: true;
+      alias: string;
+      username: string;
+      recipientEmail: string;
+      rawEncoded: string;
+    }
+  | {
+      ok: false;
+      alias: string;
+      username: string;
+      rawEncoded: string;
+      errorReason: string;
+    }
+  | null;
 
 export interface EncodedReplyTo {
   address: string;
@@ -18,6 +39,22 @@ const stripAngleBrackets = (value: string): string => {
     return trimmed.slice(1, -1).trim();
   }
   return trimmed;
+};
+
+export const normalizeEmailAddress = (value: string): string => {
+  return stripAngleBrackets(value).toLowerCase();
+};
+
+export const isSameEmailAddress = (
+  a: string | undefined,
+  b: string | undefined,
+): boolean => {
+  if (!a || !b) {
+    return false;
+  }
+  const normalizedA = normalizeEmailAddress(a);
+  const normalizedB = normalizeEmailAddress(b);
+  return normalizedA.length > 0 && normalizedA === normalizedB;
 };
 
 export const sanitizeHeaderValue = (value: string): string => {
@@ -74,6 +111,123 @@ export const parseInboundRecipient = (
   }
 
   return { alias: localPart, username };
+};
+
+export const parseOutboundRecipient = (
+  recipient: string,
+  emailDomain: string,
+): OutboundRecipientParseResult => {
+  const normalized = stripAngleBrackets(recipient).toLowerCase();
+  const parts = normalized.split("@");
+  if (parts.length !== 2) {
+    return null;
+  }
+
+  const [localPart, domainPart] = parts;
+  if (!localPart || !domainPart) {
+    return null;
+  }
+
+  const plusIdx = localPart.indexOf("+");
+  if (plusIdx === -1) {
+    return null;
+  }
+
+  const baseDomain = emailDomain.trim().toLowerCase().replace(/^\.+/, "");
+  if (!baseDomain || !domainPart.endsWith(`.${baseDomain}`)) {
+    return null;
+  }
+
+  const username = domainPart.slice(0, -(baseDomain.length + 1));
+  if (!isValidUsername(username)) {
+    return null;
+  }
+
+  const alias = localPart.slice(0, plusIdx);
+  const rawEncoded = localPart.slice(plusIdx + 1);
+  if (!isValidAlias(alias)) {
+    return null;
+  }
+
+  if (!rawEncoded) {
+    return {
+      ok: false,
+      alias,
+      username,
+      rawEncoded,
+      errorReason: "Missing encoded recipient in reply address",
+    };
+  }
+
+  if (rawEncoded.includes("+")) {
+    return {
+      ok: false,
+      alias,
+      username,
+      rawEncoded,
+      errorReason: "Invalid reply address format: multiple '+' separators",
+    };
+  }
+
+  let decoded: string;
+  try {
+    decoded = decodeStatelessSender(rawEncoded);
+  } catch {
+    return {
+      ok: false,
+      alias,
+      username,
+      rawEncoded,
+      errorReason: "Invalid encoded recipient in reply address",
+    };
+  }
+
+  const normalizedDecoded = decoded.trim().toLowerCase();
+  if (normalizedDecoded !== decoded || !isValidEmail(normalizedDecoded)) {
+    return {
+      ok: false,
+      alias,
+      username,
+      rawEncoded,
+      errorReason: "Decoded recipient is not a valid email address",
+    };
+  }
+
+  if (normalizedDecoded === `${alias}@${username}.${baseDomain}`) {
+    return {
+      ok: false,
+      alias,
+      username,
+      rawEncoded,
+      errorReason: "Cannot send an outbound email to the same alias",
+    };
+  }
+
+  const [decLocal, decDomain] = normalizedDecoded.split("@");
+  if (
+    decLocal &&
+    decDomain &&
+    decLocal.includes("+") &&
+    decDomain.endsWith(`.${baseDomain}`) &&
+    isValidUsername(decDomain.slice(0, -(baseDomain.length + 1)))
+  ) {
+    return {
+      ok: false,
+      alias,
+      username,
+      rawEncoded,
+      errorReason:
+        "Cannot send an outbound email to another encoded reply address",
+    };
+  }
+
+  return {
+    ok: true,
+    alias,
+    username,
+    recipientEmail: normalizedDecoded,
+    rawEncoded,
+  };
 };
 
 const BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
