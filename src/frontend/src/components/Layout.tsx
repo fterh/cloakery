@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { type ThemePreference, useTheme } from "../lib/ThemeContext";
 import { Glows } from "./Glows";
+import { Spinner } from "./Spinner";
 
 interface LayoutProps {
   children: ReactNode;
@@ -87,6 +88,7 @@ export const Layout = ({ children }: LayoutProps) => {
   const { theme, cycleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const isRegister = location.pathname === "/register";
   const isLogin = location.pathname === "/login";
   const isAuthPage = isRegister || isLogin;
@@ -95,8 +97,14 @@ export const Layout = ({ children }: LayoutProps) => {
   const themeLabel = `Theme: ${THEME_LABELS[theme].current} — click to switch to ${THEME_LABELS[theme].next}`;
 
   const handleLogout = async () => {
-    await logout();
-    navigate("/");
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      navigate("/");
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -151,9 +159,11 @@ export const Layout = ({ children }: LayoutProps) => {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer shrink-0"
+                    disabled={isLoggingOut}
+                    className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] disabled:opacity-60 disabled:cursor-not-allowed text-xs font-medium text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                   >
-                    Logout
+                    {isLoggingOut && <Spinner size={13} />}
+                    <span>Logout</span>
                   </button>
                 </>
               ) : (

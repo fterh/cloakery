@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Spinner } from "../components/Spinner";
 import { useAuth } from "../lib/AuthContext";
 import {
   generateUniqueAlias,
@@ -25,7 +26,10 @@ export const Dashboard = () => {
   const [loading, setLoading] = useState(() => initialCachedAliases === null);
   const [newAliasName, setNewAliasName] = useState("");
   const [newAliasDesc, setNewAliasDesc] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+  const [deletingIds, setDeletingIds] = useState<Record<string, boolean>>({});
   const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
   const [editingDesc, setEditingDesc] = useState("");
   const [isSavingDesc, setIsSavingDesc] = useState(false);
@@ -78,7 +82,9 @@ export const Dashboard = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCreating) return;
     setError(null);
+    setIsCreating(true);
     try {
       const resp = await fetch("/aliases", {
         method: "POST",
@@ -108,6 +114,8 @@ export const Dashboard = () => {
       }
     } catch {
       setError("Network error");
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -153,14 +161,23 @@ export const Dashboard = () => {
   };
 
   const handleToggle = async (id: string, currentStatus: boolean) => {
+    if (togglingIds[id] || deletingIds[id]) return;
+    setTogglingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ isActive: !currentStatus }),
       });
-      if (resp.ok) fetchAliases();
+      if (resp.ok) {
+        await fetchAliases();
+      }
     } catch (err) {
       console.error("Failed to toggle", err);
+    } finally {
+      setTogglingIds((prev) => {
+        const { [id]: _, ...rest } = prev;
+        return rest;
+      });
     }
   };
 
@@ -210,12 +227,21 @@ export const Dashboard = () => {
   };
 
   const handleDelete = async (id: string) => {
+    if (deletingIds[id]) return;
     if (!confirm("Are you sure?")) return;
+    setDeletingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, { method: "DELETE" });
-      if (resp.ok) fetchAliases();
+      if (resp.ok) {
+        await fetchAliases();
+      }
     } catch (err) {
       console.error("Failed to delete", err);
+    } finally {
+      setDeletingIds((prev) => {
+        const { [id]: _, ...rest } = prev;
+        return rest;
+      });
     }
   };
 
@@ -294,7 +320,7 @@ export const Dashboard = () => {
               <input
                 type="text"
                 placeholder="Alias name"
-                className={`flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border font-mono text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none transition-colors ${
+                className={`flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border font-mono text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none disabled:opacity-50 transition-colors ${
                   isConflict
                     ? "border-red-500"
                     : "border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400"
@@ -304,14 +330,16 @@ export const Dashboard = () => {
                   hasInitializedAliasRef.current = true;
                   setNewAliasName(normalizeAliasInput(e.target.value));
                 }}
+                disabled={isCreating}
                 required
               />
               <button
                 type="button"
                 onClick={handleGenerate}
+                disabled={isCreating}
                 aria-label="Regenerate"
                 title="Regenerate alias"
-                className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200/70 dark:hover:bg-white/[0.09] text-xs font-medium text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200/70 dark:hover:bg-white/[0.09] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -344,20 +372,28 @@ export const Dashboard = () => {
             <input
               type="text"
               placeholder="Description (optional)"
-              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 transition-colors"
+              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 disabled:opacity-50 transition-colors"
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
+              disabled={isCreating}
             />
             <button
               type="submit"
-              disabled={isConflict}
-              className={`w-full sm:w-auto sm:px-5 py-2 rounded-lg text-sm font-medium transition-colors shrink-0 ${
-                isConflict
+              disabled={isConflict || isCreating}
+              className={`w-full sm:w-auto sm:px-5 py-2 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
+                isConflict || isCreating
                   ? "bg-zinc-200 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 cursor-not-allowed"
                   : "bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
               }`}
             >
-              Create
+              {isCreating ? (
+                <>
+                  <Spinner size={14} />
+                  <span>Creating...</span>
+                </>
+              ) : (
+                "Create"
+              )}
             </button>
           </div>
           {error && (
@@ -371,8 +407,9 @@ export const Dashboard = () => {
       {/* Alias List */}
       <section className="space-y-3">
         {loading ? (
-          <div className="text-zinc-500 dark:text-zinc-400 text-center py-8 text-sm">
-            Loading...
+          <div className="flex items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 py-8 text-sm">
+            <Spinner size={16} />
+            <span>Loading...</span>
           </div>
         ) : aliases.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 dark:border-white/[0.06] bg-white/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 text-center italic py-10 text-sm">
@@ -382,6 +419,8 @@ export const Dashboard = () => {
           aliases.map((a) => {
             const fullEmail = `${a.alias}${addressSuffix}`;
             const isCopied = copiedAliasId === a.id;
+            const isToggling = Boolean(togglingIds[a.id]);
+            const isDeleting = Boolean(deletingIds[a.id]);
 
             return (
               <article
@@ -505,9 +544,16 @@ export const Dashboard = () => {
                         <button
                           type="submit"
                           disabled={isSavingDesc}
-                          className="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white disabled:opacity-50 text-xs font-medium text-zinc-50 dark:text-zinc-950 transition-colors cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white disabled:opacity-50 text-xs font-medium text-zinc-50 dark:text-zinc-950 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          {isSavingDesc ? "Saving..." : "Save"}
+                          {isSavingDesc ? (
+                            <>
+                              <Spinner size={12} />
+                              <span>Saving...</span>
+                            </>
+                          ) : (
+                            "Save"
+                          )}
                         </button>
                       </div>
                     </div>
@@ -533,8 +579,9 @@ export const Dashboard = () => {
                       role="switch"
                       aria-checked={a.is_active}
                       aria-label={`Toggle ${a.alias}`}
+                      disabled={isToggling || isDeleting}
                       onClick={() => handleToggle(a.id, a.is_active)}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer focus:outline-none ${
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
                         a.is_active
                           ? "bg-emerald-600 dark:bg-emerald-500"
                           : "bg-zinc-300 dark:bg-zinc-700"
@@ -548,22 +595,31 @@ export const Dashboard = () => {
                         }`}
                       />
                     </button>
-                    <span
-                      className={`text-xs font-medium ${
-                        a.is_active
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-zinc-500"
-                      }`}
-                    >
-                      {a.is_active ? "Active" : "Paused"}
-                    </span>
+                    {isToggling ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        <Spinner size={12} />
+                        <span>Updating...</span>
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-xs font-medium ${
+                          a.is_active
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-zinc-500"
+                        }`}
+                      >
+                        {a.is_active ? "Active" : "Paused"}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => startEditing(a)}
-                      disabled={editingAliasId === a.id || isSavingDesc}
+                      disabled={
+                        isDeleting || editingAliasId === a.id || isSavingDesc
+                      }
                       className="p-2 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       title="Edit description"
                       aria-label={`Edit description for ${a.alias}`}
@@ -587,26 +643,31 @@ export const Dashboard = () => {
                     <button
                       type="button"
                       onClick={() => handleDelete(a.id)}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      disabled={isDeleting}
+                      className="p-2 rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-500/10 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       title="Delete alias"
                       aria-label={`Delete ${a.alias}`}
                     >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M3 6h18" />
-                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                      </svg>
+                      {isDeleting ? (
+                        <Spinner size={16} />
+                      ) : (
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M3 6h18" />
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                        </svg>
+                      )}
                     </button>
                   </div>
                 </div>
