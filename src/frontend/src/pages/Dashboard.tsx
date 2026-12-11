@@ -30,7 +30,21 @@ export const Dashboard = () => {
   const [editingDesc, setEditingDesc] = useState("");
   const [isSavingDesc, setIsSavingDesc] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [copiedAliasId, setCopiedAliasId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<{
+    aliasId: string;
+    message: string;
+  } | null>(null);
   const hasInitializedAliasRef = useRef(false);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current !== null) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const fetchAliases = useCallback(async (): Promise<Alias[] | null> => {
     try {
@@ -106,6 +120,35 @@ export const Dashboard = () => {
       setError(null);
     } else {
       setError("Failed to generate a unique alias locally. Please try again.");
+    }
+  };
+
+  const handleCopy = async (aliasId: string, fullEmail: string) => {
+    if (copyTimeoutRef.current !== null) {
+      clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = null;
+    }
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.clipboard ||
+      typeof navigator.clipboard.writeText !== "function"
+    ) {
+      setCopiedAliasId(null);
+      setCopyError({ aliasId, message: "Clipboard is unavailable" });
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(fullEmail);
+      setCopyError(null);
+      setCopiedAliasId(aliasId);
+      copyTimeoutRef.current = setTimeout(() => {
+        setCopiedAliasId((cur) => (cur === aliasId ? null : cur));
+      }, 2000);
+    } catch {
+      setCopiedAliasId(null);
+      setCopyError({ aliasId, message: "Failed to copy email address" });
     }
   };
 
@@ -189,47 +232,72 @@ export const Dashboard = () => {
     newAliasName,
     aliases.map((a) => a.alias),
   );
+  const addressSuffix = `@${user?.username}.${emailDomain}`;
 
   return (
-    <div className="w-full max-w-4xl mx-auto text-left py-12">
-      <h1 className="text-4xl font-bold text-white mb-2">Dashboard</h1>
-      <p className="text-slate-400 mb-8">
-        Welcome back, {user?.username}. Manage your cloaked email addresses
-        here.
-      </p>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-        <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-          <div className="text-2xl font-bold text-white mb-1">
-            {activeCount}
-          </div>
-          <div className="text-sm text-slate-400">Active Aliases</div>
-        </div>
-        <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-          <div className="text-2xl font-bold text-white mb-1">
-            {forwardedCount}
-          </div>
-          <div className="text-sm text-slate-400">Emails Forwarded</div>
-        </div>
-        <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-          <div className="text-2xl font-bold text-white mb-1">
-            {blockedCount}
-          </div>
-          <div className="text-sm text-slate-400">Spam Blocked</div>
-        </div>
+    <div className="w-full text-left py-6 sm:py-10 space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          Dashboard
+        </h1>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Welcome back, {user?.username}. Manage your cloaked email addresses.
+        </p>
       </div>
 
-      {/* Rudimentary Create Form */}
-      <div className="p-6 bg-slate-800/50 border border-slate-700 rounded-2xl mb-8">
-        <h2 className="text-xl font-bold text-white mb-4">Create Alias</h2>
-        <form onSubmit={handleCreate} className="flex flex-col gap-4">
-          <div className="flex gap-2">
-            <div className="flex-1 relative">
+      {/* Compact 3-Column Metrics Strip */}
+      <section
+        aria-label="Statistics"
+        className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 grid grid-cols-3 divide-x divide-zinc-200 dark:divide-white/[0.06]"
+      >
+        <div className="px-3 py-3 sm:px-5 sm:py-4">
+          <div className="text-lg sm:text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {activeCount}
+          </div>
+          <div className="text-xs leading-tight text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Active Aliases
+          </div>
+        </div>
+        <div className="px-3 py-3 sm:px-5 sm:py-4">
+          <div className="text-lg sm:text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {forwardedCount}
+          </div>
+          <div className="text-xs leading-tight text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Emails Forwarded
+          </div>
+        </div>
+        <div className="px-3 py-3 sm:px-5 sm:py-4">
+          <div className="text-lg sm:text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {blockedCount}
+          </div>
+          <div className="text-xs leading-tight text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Spam Blocked
+          </div>
+        </div>
+      </section>
+
+      {/* Create Alias Composer */}
+      <section className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            New alias
+          </h2>
+          <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 truncate max-w-[210px] sm:max-w-xs">
+            {newAliasName || "alias"}
+            {addressSuffix}
+          </span>
+        </div>
+
+        <form onSubmit={handleCreate} className="space-y-3">
+          <div>
+            <div className="flex items-center gap-2">
               <input
                 type="text"
                 placeholder="Alias name"
-                className={`w-full p-2 rounded bg-slate-900 border text-white transition-colors ${
-                  isConflict ? "border-red-500" : "border-slate-700"
+                className={`flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border font-mono text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none transition-colors ${
+                  isConflict
+                    ? "border-red-500"
+                    : "border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400"
                 }`}
                 value={newAliasName}
                 onChange={(e) => {
@@ -238,76 +306,181 @@ export const Dashboard = () => {
                 }}
                 required
               />
-              {isConflict && (
-                <div className="absolute left-0 -bottom-5 text-red-500 text-xs">
-                  This alias is already taken.
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={handleGenerate}
+                aria-label="Regenerate"
+                title="Regenerate alias"
+                className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200/70 dark:hover:bg-white/[0.09] text-xs font-medium text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                <span className="hidden sm:inline">Regenerate</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleGenerate}
-              className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded font-bold text-white transition-colors h-[42px]"
-            >
-              Regenerate
-            </button>
+            {isConflict && (
+              <p className="mt-1.5 text-xs text-red-600 dark:text-rose-400">
+                This alias is already taken.
+              </p>
+            )}
           </div>
-          <div className={isConflict ? "mt-2" : ""}>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-2">
             <input
               type="text"
               placeholder="Description (optional)"
-              className="w-full p-2 rounded bg-slate-900 border border-slate-700 text-white"
+              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 transition-colors"
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
             />
+            <button
+              type="submit"
+              disabled={isConflict}
+              className={`w-full sm:w-auto sm:px-5 py-2 rounded-lg text-sm font-medium transition-colors shrink-0 ${
+                isConflict
+                  ? "bg-zinc-200 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 cursor-not-allowed"
+                  : "bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
+              }`}
+            >
+              Create
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={isConflict}
-            className={`px-4 py-2 rounded font-bold text-white transition-colors ${
-              isConflict
-                ? "bg-slate-700 cursor-not-allowed opacity-50"
-                : "bg-blue-600 hover:bg-blue-500"
-            }`}
-          >
-            Create
-          </button>
-          {error && <div className="text-red-500 text-sm">{error}</div>}
+          {error && (
+            <div className="text-red-600 dark:text-rose-400 text-xs">
+              {error}
+            </div>
+          )}
         </form>
-      </div>
+      </section>
 
-      {/* Rudimentary Alias List */}
-      <div className="space-y-4">
+      {/* Alias List */}
+      <section className="space-y-3">
         {loading ? (
-          <div className="text-white text-center">Loading...</div>
+          <div className="text-zinc-500 dark:text-zinc-400 text-center py-8 text-sm">
+            Loading...
+          </div>
         ) : aliases.length === 0 ? (
-          <div className="text-slate-400 text-center italic py-8">
+          <div className="rounded-xl border border-zinc-200 dark:border-white/[0.06] bg-white/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 text-center italic py-10 text-sm">
             No aliases yet.
           </div>
         ) : (
-          aliases.map((a) => (
-            <div
-              key={a.id}
-              className="p-4 bg-slate-800/50 border border-slate-700 rounded-xl flex justify-between items-center gap-4"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-1 mb-1">
-                  <span className="text-white font-mono font-bold text-lg">
-                    {a.alias}
-                  </span>
-                  <span className="text-slate-500 font-medium">
-                    @{user?.username}.{emailDomain}
-                  </span>
+          aliases.map((a) => {
+            const fullEmail = `${a.alias}${addressSuffix}`;
+            const isCopied = copiedAliasId === a.id;
+
+            return (
+              <article
+                key={a.id}
+                className={`rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 p-4 transition-colors ${
+                  a.is_active ? "" : "opacity-75"
+                }`}
+              >
+                {/* Top Row: Stacked Alias + Domain and Copy Button */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={`font-mono text-sm sm:text-[15px] font-medium leading-snug break-all ${
+                        a.is_active
+                          ? "text-zinc-900 dark:text-zinc-50"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      }`}
+                    >
+                      {a.alias}
+                    </div>
+                    <div className="font-mono text-xs text-zinc-500 leading-snug break-all mt-0.5">
+                      {addressSuffix}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(a.id, fullEmail)}
+                    aria-label={`Copy ${fullEmail}`}
+                    title="Copy email address"
+                    className={`shrink-0 flex items-center gap-1.5 rounded-lg border transition-colors cursor-pointer ${
+                      isCopied
+                        ? "px-2.5 py-1.5 bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                        : "p-2 border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
+                  >
+                    {isCopied ? (
+                      <>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span className="text-xs font-medium">Copied</span>
+                      </>
+                    ) : (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <rect
+                          width="14"
+                          height="14"
+                          x="8"
+                          y="8"
+                          rx="2"
+                          ry="2"
+                        />
+                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
+
+                {copyError?.aliasId === a.id && (
+                  <div
+                    role="alert"
+                    className="mt-2 text-xs text-red-600 dark:text-rose-400"
+                  >
+                    {copyError.message}
+                  </div>
+                )}
+
+                {/* Middle Row: Description or Full-Width Inline Editor */}
                 {editingAliasId === a.id ? (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleSaveDescription(a.id);
                     }}
-                    className="mt-1"
+                    className="mt-3 w-full"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-2">
                       <input
                         type="text"
                         aria-label="Edit description"
@@ -318,100 +491,130 @@ export const Dashboard = () => {
                           if (e.key === "Escape") cancelEditing();
                         }}
                         disabled={isSavingDesc}
-                        className="w-full p-1.5 rounded bg-slate-900 border border-slate-700 text-white text-sm"
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/15 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 disabled:opacity-50"
                       />
-                      <button
-                        type="submit"
-                        disabled={isSavingDesc}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded text-xs font-bold text-white transition-colors shrink-0"
-                      >
-                        {isSavingDesc ? "Saving..." : "Save"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cancelEditing}
-                        disabled={isSavingDesc}
-                        className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 rounded text-xs font-bold text-white transition-colors shrink-0"
-                      >
-                        Cancel
-                      </button>
+                      <div className="flex items-center justify-end gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={cancelEditing}
+                          disabled={isSavingDesc}
+                          className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] disabled:opacity-50 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingDesc}
+                          className="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white disabled:opacity-50 text-xs font-medium text-zinc-50 dark:text-zinc-950 transition-colors cursor-pointer"
+                        >
+                          {isSavingDesc ? "Saving..." : "Save"}
+                        </button>
+                      </div>
                     </div>
                     {editError && (
-                      <div className="text-red-500 text-xs mt-1">
+                      <div className="text-red-600 dark:text-rose-400 text-xs mt-1.5">
                         {editError}
                       </div>
                     )}
                   </form>
                 ) : (
-                  <div className="text-slate-400 text-sm">{a.description}</div>
+                  a.description && (
+                    <div className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 break-words leading-relaxed">
+                      {a.description}
+                    </div>
+                  )
                 )}
-              </div>
-              <div className="flex items-center gap-4 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleToggle(a.id, a.is_active)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                    a.is_active ? "bg-blue-600" : "bg-slate-700"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      a.is_active ? "translate-x-6" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startEditing(a)}
-                  disabled={editingAliasId === a.id || isSavingDesc}
-                  className="p-2 text-slate-500 hover:text-blue-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  title="Edit description"
-                  aria-label={`Edit description for ${a.alias}`}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <title>Edit description</title>
-                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                    <path d="m15 5 4 4" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(a.id)}
-                  className="p-2 text-slate-500 hover:text-red-500 transition-colors"
-                  title="Delete alias"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <title>Delete</title>
-                    <path d="M3 6h18" />
-                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          ))
+
+                {/* Bottom Action Bar */}
+                <div className="mt-3.5 pt-3 border-t border-zinc-100 dark:border-white/[0.06] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={a.is_active}
+                      aria-label={`Toggle ${a.alias}`}
+                      onClick={() => handleToggle(a.id, a.is_active)}
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer focus:outline-none ${
+                        a.is_active
+                          ? "bg-emerald-600 dark:bg-emerald-500"
+                          : "bg-zinc-300 dark:bg-zinc-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                          a.is_active
+                            ? "translate-x-[18px]"
+                            : "translate-x-[3px]"
+                        }`}
+                      />
+                    </button>
+                    <span
+                      className={`text-xs font-medium ${
+                        a.is_active
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      {a.is_active ? "Active" : "Paused"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(a)}
+                      disabled={editingAliasId === a.id || isSavingDesc}
+                      className="p-2 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title="Edit description"
+                      aria-label={`Edit description for ${a.alias}`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        <path d="m15 5 4 4" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(a.id)}
+                      className="p-2 rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      title="Delete alias"
+                      aria-label={`Delete ${a.alias}`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })
         )}
-      </div>
+      </section>
     </div>
   );
 };
