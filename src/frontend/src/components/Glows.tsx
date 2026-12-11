@@ -1,8 +1,10 @@
 export const Glows = () => {
   return (
-    <div className="absolute inset-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
-      <div className="absolute top-0 -left-4 w-72 h-72 bg-blue-600 rounded-full mix-blend-multiply filter blur-[128px] opacity-20 animate-blob"></div>
-      <div className="absolute top-0 -right-4 w-72 h-72 bg-indigo-600 rounded-full mix-blend-multiply filter blur-[128px] opacity-20 animate-blob animation-delay-2000"></div>
+    <div
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      aria-hidden="true"
+    >
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_45%_at_50%_-10%,rgba(24,24,27,0.06),transparent)] dark:bg-[radial-gradient(ellipse_80%_45%_at_50%_-10%,rgba(255,255,255,0.06),transparent)]" />
     </div>
   );
 };
