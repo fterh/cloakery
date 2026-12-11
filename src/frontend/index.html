@@ -5,6 +5,21 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cloakery</title>
+    <script>
+      (() => {
+        try {
+          const pref = localStorage.getItem("cloakery:theme");
+          const isDark =
+            pref === "dark" ||
+            (pref !== "light" &&
+              typeof window.matchMedia === "function" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", isDark);
+        } catch {
+          // Ignore storage or matchMedia access errors before hydration
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
