@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Register } from "../Register";
 
@@ -9,6 +11,11 @@ vi.mock("@simplewebauthn/browser", () => ({
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => vi.fn(),
+  Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("../../lib/AuthContext", () => ({
@@ -56,7 +63,7 @@ describe("Register", () => {
     fireEvent.change(usernameInput, { target: { value: "Alice-Dev" } });
 
     expect(usernameInput.value).toBe("alice-dev");
-    expect(usernameInput.className).toContain("border-slate-700");
+    expect(usernameInput.className).toContain("border-zinc-300");
 
     const button = screen.getByRole("button", {
       name: "Register with Passkey",
@@ -95,7 +102,7 @@ describe("Register", () => {
     expect(button.disabled).toBe(true);
 
     fireEvent.change(usernameInput, { target: { value: "fterh-dev" } });
-    expect(usernameInput.className).toContain("border-slate-700");
+    expect(usernameInput.className).toContain("border-zinc-300");
     expect(
       screen.queryByText(/lowercase letters, numbers, and hyphens only/i),
     ).toBeNull();

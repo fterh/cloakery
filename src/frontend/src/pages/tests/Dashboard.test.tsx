@@ -57,6 +57,19 @@ const jsonResponse = (data: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
+const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
+  navigator,
+  "clipboard",
+);
+
+const stubClipboard = (clipboard: { writeText: unknown } | undefined) => {
+  Object.defineProperty(navigator, "clipboard", {
+    value: clipboard,
+    configurable: true,
+    writable: true,
+  });
+};
+
 describe("Dashboard", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -71,6 +84,16 @@ describe("Dashboard", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(
+        navigator,
+        "clipboard",
+        originalClipboardDescriptor,
+      );
+    } else {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.clearAllMocks();
@@ -236,7 +259,8 @@ describe("Dashboard", () => {
 
     fireEvent.change(aliasInput, { target: { value: "shopping-2" } });
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
-    expect(aliasInput.className).toContain("border-slate-700");
+    expect(aliasInput.className).not.toContain("border-red-500");
+    expect(aliasInput.className).toContain("border-zinc-300");
     expect(createButton.disabled).toBe(false);
 
     fireEvent.change(aliasInput, { target: { value: "shopping" } });
@@ -245,7 +269,8 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(aliasInput.value).toBe("fresh-slug");
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
-    expect(aliasInput.className).toContain("border-slate-700");
+    expect(aliasInput.className).not.toContain("border-red-500");
+    expect(aliasInput.className).toContain("border-zinc-300");
     expect(createButton.disabled).toBe(false);
   });
 
@@ -774,7 +799,6 @@ describe("Dashboard", () => {
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(jsonResponse(afterDelete));
     vi.mocked(generateSlug).mockReturnValue("initial-slug");
-    vi.stubGlobal("confirm", vi.fn().mockReturnValue(true));
 
     render(<Dashboard />);
 
@@ -801,10 +825,9 @@ describe("Dashboard", () => {
     ).toEqual(afterCreate);
 
     // Toggle first alias
-    const shoppingToggle = screen
-      .getByText("shopping")
-      .closest("div.p-4")
-      ?.querySelector("button") as HTMLButtonElement;
+    const shoppingToggle = screen.getByRole("switch", {
+      name: "Toggle shopping",
+    }) as HTMLButtonElement;
     fireEvent.click(shoppingToggle);
     await waitFor(() => {
       expect(
@@ -830,6 +853,9 @@ describe("Dashboard", () => {
     // Delete first alias
     const deleteButtons = screen.getAllByTitle("Delete alias");
     fireEvent.click(deleteButtons[0] as HTMLButtonElement);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm delete shopping" }),
+    );
     await waitFor(() => {
       expect(screen.queryByText("shopping")).toBeNull();
     });
@@ -1013,5 +1039,133 @@ describe("Dashboard", () => {
     await waitFor(() => {
       expect(screen.getByText("resilient")).toBeTruthy();
     });
+  });
+
+  it("copies full email address with default domain, shows Copied state, and resets after timeout", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubClipboard({ writeText });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    vi.useFakeTimers();
+    try {
+      const copyButton = screen.getByRole("button", {
+        name: "Copy shopping@alice.cloakery.io",
+      });
+      await act(async () => {
+        fireEvent.click(copyButton);
+        await Promise.resolve();
+      });
+
+      expect(writeText).toHaveBeenCalledWith("shopping@alice.cloakery.io");
+      expect(screen.getByText("Copied")).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(screen.queryByText("Copied")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("copies full email address using custom user.emailDomain when provided", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubClipboard({ writeText });
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+        emailDomain: "dev.cloakery.io",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    const copyButton = screen.getByRole("button", {
+      name: "Copy shopping@alice.dev.cloakery.io",
+    });
+    await act(async () => {
+      fireEvent.click(copyButton);
+      await Promise.resolve();
+    });
+
+    expect(writeText).toHaveBeenCalledWith("shopping@alice.dev.cloakery.io");
+    expect(screen.getByText("Copied")).toBeTruthy();
+  });
+
+  it("shows copy error message and omits Copied state when navigator.clipboard.writeText rejects", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("Permission denied"));
+    stubClipboard({ writeText });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    const copyButton = screen.getByRole("button", {
+      name: "Copy shopping@alice.cloakery.io",
+    });
+    await act(async () => {
+      fireEvent.click(copyButton);
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Failed to copy email address",
+    );
+  });
+
+  it("handles missing navigator.clipboard gracefully without crashing and shows error message", async () => {
+    stubClipboard(undefined);
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    const copyButton = screen.getByRole("button", {
+      name: "Copy shopping@alice.cloakery.io",
+    });
+    await act(async () => {
+      fireEvent.click(copyButton);
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Clipboard is unavailable",
+    );
   });
 });

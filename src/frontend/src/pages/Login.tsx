@@ -1,6 +1,7 @@
 import { startAuthentication } from "@simplewebauthn/browser";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Spinner } from "../components/Spinner";
 import { useAuth } from "../lib/AuthContext";
 
 export const Login = () => {
@@ -82,15 +83,22 @@ export const Login = () => {
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto">
-      <div className="w-full p-8 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-        <h2 className="text-2xl font-bold mb-6 text-white">Welcome back</h2>
+    <div className="w-full max-w-md mx-auto py-8">
+      <div className="w-full p-6 sm:p-8 rounded-2xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 space-y-5 text-left">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+            Welcome back
+          </h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Sign in using your registered passkey.
+          </p>
+        </div>
 
-        <div className="space-y-4 text-left">
+        <div className="space-y-4">
           <div>
             <label
               htmlFor="username"
-              className="block text-sm font-medium text-slate-400 mb-1"
+              className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5"
             >
               Username
             </label>
@@ -101,30 +109,60 @@ export const Login = () => {
               onChange={(e) => setUsername(e.target.value)}
               disabled={loading}
               placeholder="Your username"
-              className="w-full px-4 py-2 bg-slate-900 border border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50"
+              className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 disabled:opacity-50 transition-colors"
             />
           </div>
           <button
             type="button"
             onClick={handleLogin}
             disabled={loading}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-500 font-bold rounded-lg transition-colors text-white disabled:bg-blue-800 disabled:cursor-not-allowed"
+            className="w-full py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-zinc-50 dark:text-zinc-950 text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            {loading ? "Processing..." : "Sign in with Passkey"}
+            {loading ? (
+              <Spinner size={16} />
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="7.5" cy="15.5" r="5.5" />
+                <path d="m21 2-9.6 9.6" />
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+              </svg>
+            )}
+            <span>{loading ? "Processing..." : "Sign in with Passkey"}</span>
           </button>
         </div>
 
         {status && (
           <div
-            className={`mt-6 p-4 rounded-lg text-sm font-mono break-all ${
+            className={`p-3 rounded-lg border text-xs break-words ${
               status.isError
-                ? "bg-red-900/30 text-red-400"
-                : "bg-green-900/30 text-green-400"
+                ? "border-red-500/20 bg-red-500/10 text-red-700 dark:text-rose-300"
+                : "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
             }`}
           >
             {status.msg}
           </div>
         )}
+
+        <p className="text-xs text-zinc-500 text-center pt-1">
+          Don&apos;t have an account?{" "}
+          <Link
+            to="/register"
+            className="text-zinc-900 dark:text-zinc-200 hover:underline font-medium"
+          >
+            Register
+          </Link>
+        </p>
       </div>
     </div>
   );

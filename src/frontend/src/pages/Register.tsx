@@ -1,6 +1,7 @@
 import { startRegistration } from "@simplewebauthn/browser";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Spinner } from "../components/Spinner";
 import { useAuth } from "../lib/AuthContext";
 import { isValidEmail, isValidUsername } from "../lib/validation";
 
@@ -84,17 +85,22 @@ export const Register = () => {
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto">
-      <div className="w-full p-8 bg-slate-800/50 border border-slate-700 rounded-2xl backdrop-blur-sm">
-        <h2 className="text-2xl font-bold mb-6 text-white">
-          Create your account
-        </h2>
+    <div className="w-full max-w-md mx-auto py-8">
+      <div className="w-full p-6 sm:p-8 rounded-2xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 space-y-5 text-left">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+            Create your account
+          </h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Your real email stays hidden behind your aliases.
+          </p>
+        </div>
 
-        <div className="space-y-4 text-left">
+        <div className="space-y-4">
           <div>
             <label
               htmlFor="username"
-              className="block text-sm font-medium text-slate-400 mb-1"
+              className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5"
             >
               Username
             </label>
@@ -104,12 +110,14 @@ export const Register = () => {
               value={username}
               onChange={(e) => setUsername(e.target.value.toLowerCase())}
               disabled={loading}
-              className={`w-full px-4 py-2 bg-slate-900 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50 ${
-                showUsernameError ? "border-red-500" : "border-slate-700"
+              className={`w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border outline-none text-sm text-zinc-900 dark:text-zinc-100 disabled:opacity-50 transition-colors ${
+                showUsernameError
+                  ? "border-red-500"
+                  : "border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400"
               }`}
             />
             {showUsernameError && (
-              <p className="mt-1 text-xs text-red-500">
+              <p className="mt-1.5 text-xs text-red-600 dark:text-rose-400">
                 Use 1–50 lowercase letters, numbers, and hyphens only (no
                 leading or trailing hyphens).
               </p>
@@ -118,7 +126,7 @@ export const Register = () => {
           <div>
             <label
               htmlFor="email"
-              className="block text-sm font-medium text-slate-400 mb-1"
+              className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5"
             >
               Email Address
             </label>
@@ -128,12 +136,14 @@ export const Register = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
-              className={`w-full px-4 py-2 bg-slate-900 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white disabled:opacity-50 ${
-                showEmailError ? "border-red-500" : "border-slate-700"
+              className={`w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border outline-none text-sm text-zinc-900 dark:text-zinc-100 disabled:opacity-50 transition-colors ${
+                showEmailError
+                  ? "border-red-500"
+                  : "border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400"
               }`}
             />
             {showEmailError && (
-              <p className="mt-1 text-xs text-red-500">
+              <p className="mt-1.5 text-xs text-red-600 dark:text-rose-400">
                 Please enter a valid email address.
               </p>
             )}
@@ -142,23 +152,53 @@ export const Register = () => {
             type="button"
             onClick={handleRegister}
             disabled={!usernameValid || !emailValid || loading}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-500 font-bold rounded-lg transition-colors text-white disabled:bg-blue-800 disabled:cursor-not-allowed"
+            className="w-full py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-zinc-50 dark:text-zinc-950 text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            {loading ? "Processing..." : "Register with Passkey"}
+            {loading ? (
+              <Spinner size={16} />
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="7.5" cy="15.5" r="5.5" />
+                <path d="m21 2-9.6 9.6" />
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+              </svg>
+            )}
+            <span>{loading ? "Processing..." : "Register with Passkey"}</span>
           </button>
         </div>
 
         {status && (
           <div
-            className={`mt-6 p-4 rounded-lg text-sm font-mono break-all ${
+            className={`p-3 rounded-lg border text-xs break-words ${
               status.isError
-                ? "bg-red-900/30 text-red-400"
-                : "bg-green-900/30 text-green-400"
+                ? "border-red-500/20 bg-red-500/10 text-red-700 dark:text-rose-300"
+                : "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
             }`}
           >
             {status.msg}
           </div>
         )}
+
+        <p className="text-xs text-zinc-500 text-center pt-1">
+          Already registered?{" "}
+          <Link
+            to="/login"
+            className="text-zinc-900 dark:text-zinc-200 hover:underline font-medium"
+          >
+            Sign in
+          </Link>
+        </p>
       </div>
     </div>
   );
