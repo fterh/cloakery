@@ -799,7 +799,6 @@ describe("Dashboard", () => {
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(jsonResponse(afterDelete));
     vi.mocked(generateSlug).mockReturnValue("initial-slug");
-    vi.stubGlobal("confirm", vi.fn().mockReturnValue(true));
 
     render(<Dashboard />);
 
@@ -854,6 +853,9 @@ describe("Dashboard", () => {
     // Delete first alias
     const deleteButtons = screen.getAllByTitle("Delete alias");
     fireEvent.click(deleteButtons[0] as HTMLButtonElement);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm delete shopping" }),
+    );
     await waitFor(() => {
       expect(screen.queryByText("shopping")).toBeNull();
     });

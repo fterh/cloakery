@@ -29,6 +29,7 @@ export const Dashboard = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingIds, setDeletingIds] = useState<Record<string, boolean>>({});
   const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
   const [editingDesc, setEditingDesc] = useState("");
@@ -182,6 +183,7 @@ export const Dashboard = () => {
   };
 
   const startEditing = (alias: Alias) => {
+    setConfirmDeleteId(null);
     setEditingAliasId(alias.id);
     setEditingDesc(alias.description ?? "");
     setEditError(null);
@@ -228,7 +230,7 @@ export const Dashboard = () => {
 
   const handleDelete = async (id: string) => {
     if (deletingIds[id]) return;
-    if (!confirm("Are you sure?")) return;
+    setConfirmDeleteId((cur) => (cur === id ? null : cur));
     setDeletingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, { method: "DELETE" });
@@ -420,6 +422,7 @@ export const Dashboard = () => {
             const fullEmail = `${a.alias}${addressSuffix}`;
             const isCopied = copiedAliasId === a.id;
             const isToggling = Boolean(togglingIds[a.id]);
+            const isConfirmingDelete = confirmDeleteId === a.id;
             const isDeleting = Boolean(deletingIds[a.id]);
 
             return (
@@ -613,62 +616,66 @@ export const Dashboard = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => startEditing(a)}
-                      disabled={
-                        isDeleting || editingAliasId === a.id || isSavingDesc
-                      }
-                      className="p-2 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                      title="Edit description"
-                      aria-label={`Edit description for ${a.alias}`}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        <path d="m15 5 4 4" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(a.id)}
-                      disabled={isDeleting}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-500/10 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                      title="Delete alias"
-                      aria-label={`Delete ${a.alias}`}
-                    >
-                      {isDeleting ? (
-                        <Spinner size={16} />
-                      ) : (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isDeleting ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled
+                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-white/10 text-xs font-medium text-zinc-400 dark:text-zinc-500 opacity-50 cursor-not-allowed"
                         >
-                          <path d="M3 6h18" />
-                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                        </svg>
-                      )}
-                    </button>
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled
+                          className="px-2.5 py-1 rounded-md border border-red-500/30 bg-red-500/10 text-red-600 dark:text-rose-400 text-xs font-medium inline-flex items-center gap-1.5 opacity-75 cursor-not-allowed"
+                        >
+                          <Spinner size={12} />
+                          <span>Deleting...</span>
+                        </button>
+                      </>
+                    ) : isConfirmingDelete ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-medium text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(a.id)}
+                          aria-label={`Confirm delete ${a.alias}`}
+                          className="px-2.5 py-1 rounded-md border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-rose-400 text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEditing(a)}
+                          disabled={editingAliasId === a.id || isSavingDesc}
+                          className="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          title="Edit description"
+                          aria-label={`Edit description for ${a.alias}`}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(a.id)}
+                          className="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                          title="Delete alias"
+                          aria-label={`Delete ${a.alias}`}
+                        >
+                          Delete
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </article>
