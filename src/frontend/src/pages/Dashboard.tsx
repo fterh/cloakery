@@ -410,6 +410,34 @@ export const Dashboard = () => {
             </div>
           )}
         </form>
+
+        <p className="pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-start gap-2 text-xs leading-relaxed text-[#737373] dark:text-[#85858b]">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0 mt-0.5"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
+          <span>
+            Add{" "}
+            <code className="font-mono text-[#171717] dark:text-[#ededed] bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded">
+              *.{emailDomain}
+            </code>{" "}
+            to your safe sender list to ensure forwarded emails are delivered
+            correctly
+          </span>
+        </p>
       </section>
 
       {/* Alias List */}
