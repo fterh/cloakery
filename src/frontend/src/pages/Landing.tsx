@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { GlyphHeroCanvas } from "../components/GlyphHeroCanvas";
 import { useAuth } from "../lib/AuthContext";
 import { Dashboard } from "./Dashboard";
 
@@ -11,37 +12,47 @@ export const Landing = () => {
     return <Dashboard />;
   }
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40";
+
   return (
-    <div className="w-full max-w-2xl mx-auto py-12 sm:py-20 flex flex-col items-center text-center">
-      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-7">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-        Privacy-first email relay
-      </div>
+    <div className="w-full py-10 sm:py-16 text-left">
+      <section className="grid grid-cols-1 md:grid-cols-12 items-center gap-8 md:gap-10">
+        {/* Left Copy Column */}
+        <div className="md:col-span-6 lg:col-span-5 space-y-6">
+          <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-normal tracking-[-0.025em] leading-[1.06] text-[#1f1b16] dark:text-[#efe9de]">
+            Create and manage disposable email addresses
+          </h1>
 
-      <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 leading-[1.1] mb-5">
-        Your inbox,{" "}
-        <span className="text-zinc-400 dark:text-zinc-400">cloaked.</span>
-      </h1>
+          <p className="text-base sm:text-lg leading-relaxed text-[#5e554a] dark:text-[#aaa398] max-w-[36rem]">
+            Forward emails to your real inbox without exposing your email
+            address. Pause or delete any alias at any time.
+          </p>
 
-      <p className="text-base sm:text-lg text-zinc-500 dark:text-zinc-400 max-w-lg mx-auto leading-relaxed mb-8">
-        Protect your email address from spam, marketing, and data breaches.
-        Generate clean aliases in seconds and forward mail privately.
-      </p>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            <Link
+              to="/register"
+              className={`h-11 px-5 rounded-lg bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#1f1b16]/90 dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-[#efe9de]/90 text-sm font-medium inline-flex items-center justify-center transition-[background-color,transform] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${focusRing}`}
+            >
+              Create account
+            </Link>
+            <Link
+              to="/login"
+              className={`h-11 px-5 rounded-lg border border-[#1f1b16]/[0.09] dark:border-[#efe9de]/[0.09] bg-[#efe9df] dark:bg-[#262421] hover:bg-[#1f1b16]/[0.08] dark:hover:bg-[#efe9de]/[0.12] text-[#1f1b16] dark:text-[#efe9de] text-sm font-medium inline-flex items-center justify-center transition-[background-color,transform] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${focusRing}`}
+            >
+              Sign in
+            </Link>
+          </div>
+        </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto">
-        <Link
-          to="/register"
-          className="px-6 py-2.5 rounded-lg bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white text-sm font-medium transition-colors text-center"
+        {/* Right @-Glyph Envelope Column */}
+        <div
+          className="md:col-span-6 lg:col-span-7 w-full aspect-[4/3] md:aspect-[16/11]"
+          aria-hidden="true"
         >
-          Get started
-        </Link>
-        <Link
-          to="/login"
-          className="px-6 py-2.5 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-sm font-medium text-zinc-700 dark:text-zinc-200 transition-colors text-center"
-        >
-          Sign in
-        </Link>
-      </div>
+          <GlyphHeroCanvas />
+        </div>
+      </section>
     </div>
   );
 };

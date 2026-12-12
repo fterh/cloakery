@@ -261,56 +261,62 @@ export const Dashboard = () => {
     aliases.map((a) => a.alias),
   );
   const addressSuffix = `@${user?.username}.${emailDomain}`;
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40";
+  const cardSurface =
+    "rounded-2xl border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]";
 
   return (
     <div className="w-full text-left py-6 sm:py-10 space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Dashboard
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717] dark:text-[#ededed]">
+          Aliases
         </h1>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Welcome back, {user?.username}. Manage your cloaked email addresses.
+        <p className="text-xs font-mono text-[#737373] dark:text-[#85858b]">
+          {user?.email
+            ? `Forwarding to ${user.email}`
+            : "Manage your cloaked email addresses"}
         </p>
       </div>
 
       {/* Compact 3-Column Metrics Strip */}
       <section
         aria-label="Statistics"
-        className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 grid grid-cols-3 divide-x divide-zinc-200 dark:divide-white/[0.06]"
+        className={`${cardSurface} grid grid-cols-3 divide-x divide-[#171717]/[0.07] dark:divide-[#ededed]/[0.07]`}
       >
-        <div className="px-3 py-3 sm:px-5 sm:py-4">
-          <div className="text-lg sm:text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+        <div className="p-4 sm:p-5">
+          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
             {activeCount}
           </div>
-          <div className="text-xs leading-tight text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
             Active Aliases
           </div>
         </div>
-        <div className="px-3 py-3 sm:px-5 sm:py-4">
-          <div className="text-lg sm:text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+        <div className="p-4 sm:p-5">
+          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
             {forwardedCount}
           </div>
-          <div className="text-xs leading-tight text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
             Emails Forwarded
           </div>
         </div>
-        <div className="px-3 py-3 sm:px-5 sm:py-4">
-          <div className="text-lg sm:text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+        <div className="p-4 sm:p-5">
+          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
             {blockedCount}
           </div>
-          <div className="text-xs leading-tight text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
             Spam Blocked
           </div>
         </div>
       </section>
 
       {/* Create Alias Composer */}
-      <section className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 p-4 sm:p-5 space-y-3.5">
+      <section className={`${cardSurface} p-4 sm:p-5 space-y-3`}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <h2 className="text-xs font-medium text-[#525252] dark:text-[#a1a1a6]">
             New alias
           </h2>
-          <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 truncate max-w-[210px] sm:max-w-xs">
+          <span className="font-mono text-xs text-[#737373] dark:text-[#85858b] truncate max-w-52 sm:max-w-xs">
             {newAliasName || "alias"}
             {addressSuffix}
           </span>
@@ -322,10 +328,10 @@ export const Dashboard = () => {
               <input
                 type="text"
                 placeholder="Alias name"
-                className={`flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border font-mono text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none disabled:opacity-50 transition-colors ${
+                className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border font-mono text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing} ${
                   isConflict
                     ? "border-red-500"
-                    : "border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400"
+                    : "border-zinc-300 dark:border-[#ededed]/[0.08]"
                 }`}
                 value={newAliasName}
                 onChange={(e) => {
@@ -341,16 +347,16 @@ export const Dashboard = () => {
                 disabled={isCreating}
                 aria-label="Regenerate"
                 title="Regenerate alias"
-                className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200/70 dark:hover:bg-white/[0.09] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                className={`h-9 px-3 rounded-lg border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#525252] dark:text-[#a1a1a6] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -364,17 +370,17 @@ export const Dashboard = () => {
               </button>
             </div>
             {isConflict && (
-              <p className="mt-1.5 text-xs text-red-600 dark:text-rose-400">
+              <p className="mt-2 text-xs text-[#dc2626] dark:text-[#e5484d]">
                 This alias is already taken.
               </p>
             )}
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <input
               type="text"
               placeholder="Description (optional)"
-              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/10 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 disabled:opacity-50 transition-colors"
+              className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing}`}
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
               disabled={isCreating}
@@ -382,15 +388,15 @@ export const Dashboard = () => {
             <button
               type="submit"
               disabled={isConflict || isCreating}
-              className={`w-full sm:w-auto sm:px-5 py-2 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
+              className={`w-full sm:w-auto sm:px-5 h-9 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${focusRing} ${
                 isConflict || isCreating
-                  ? "bg-zinc-200 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 cursor-not-allowed"
-                  : "bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
+                  ? "bg-[#171717]/10 text-[#737373] dark:bg-[#ededed]/10 dark:text-[#85858b] cursor-not-allowed"
+                  : "bg-[#171717] text-white hover:bg-[#171717]/90 dark:bg-[#ededed] dark:text-[#141415] dark:hover:bg-[#ededed]/90 active:scale-[0.98] cursor-pointer"
               }`}
             >
               {isCreating ? (
                 <>
-                  <Spinner size={14} />
+                  <Spinner size={16} />
                   <span>Creating...</span>
                 </>
               ) : (
@@ -399,7 +405,7 @@ export const Dashboard = () => {
             </button>
           </div>
           {error && (
-            <div className="text-red-600 dark:text-rose-400 text-xs">
+            <div className="text-[#dc2626] dark:text-[#e5484d] text-xs">
               {error}
             </div>
           )}
@@ -409,12 +415,14 @@ export const Dashboard = () => {
       {/* Alias List */}
       <section className="space-y-3">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 py-8 text-sm">
+          <div className="flex items-center justify-center gap-2 text-[#737373] dark:text-[#85858b] py-8 text-sm">
             <Spinner size={16} />
             <span>Loading...</span>
           </div>
         ) : aliases.length === 0 ? (
-          <div className="rounded-xl border border-zinc-200 dark:border-white/[0.06] bg-white/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 text-center italic py-10 text-sm">
+          <div
+            className={`${cardSurface} text-[#737373] dark:text-[#85858b] text-center py-10 text-sm`}
+          >
             No aliases yet.
           </div>
         ) : (
@@ -428,24 +436,34 @@ export const Dashboard = () => {
             return (
               <article
                 key={a.id}
-                className={`rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-zinc-900/60 p-4 transition-colors ${
+                className={`${cardSurface} p-4 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   a.is_active ? "" : "opacity-75"
                 }`}
               >
-                {/* Top Row: Stacked Alias + Domain and Copy Button */}
+                {/* Top Row: Relay Status Dot + Stacked Alias/Domain + Copy Button */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className={`font-mono text-sm sm:text-[15px] font-medium leading-snug break-all ${
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                    <span
+                      className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${
                         a.is_active
-                          ? "text-zinc-900 dark:text-zinc-50"
-                          : "text-zinc-500 dark:text-zinc-400"
+                          ? "bg-[#16a34a] dark:bg-[#4cc38a]"
+                          : "bg-[#737373] dark:bg-[#85858b]"
                       }`}
-                    >
-                      {a.alias}
-                    </div>
-                    <div className="font-mono text-xs text-zinc-500 leading-snug break-all mt-0.5">
-                      {addressSuffix}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`font-mono text-sm font-medium leading-5 break-all ${
+                          a.is_active
+                            ? "text-[#171717] dark:text-[#ededed]"
+                            : "text-[#525252] dark:text-[#a1a1a6]"
+                        }`}
+                      >
+                        {a.alias}
+                      </div>
+                      <div className="font-mono text-xs text-[#737373] dark:text-[#85858b] leading-4 break-all mt-1">
+                        {addressSuffix}
+                      </div>
                     </div>
                   </div>
                   <button
@@ -453,22 +471,22 @@ export const Dashboard = () => {
                     onClick={() => void handleCopy(a.id, fullEmail)}
                     aria-label={`Copy ${fullEmail}`}
                     title="Copy email address"
-                    className={`shrink-0 flex items-center gap-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer ${focusRing} ${
                       isCopied
-                        ? "px-2.5 py-1.5 bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                        : "p-2 border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
+                        ? "h-8 px-3 bg-[#16a34a]/10 dark:bg-[#4cc38a]/15 border-[#16a34a]/30 dark:border-[#4cc38a]/30 text-[#16a34a] dark:text-[#4cc38a]"
+                        : "h-8 w-8 border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed]"
                     }`}
                   >
                     {isCopied ? (
                       <>
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
-                          width="15"
-                          height="15"
+                          width="16"
+                          height="16"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="currentColor"
-                          strokeWidth="2.2"
+                          strokeWidth="1.5"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           aria-hidden="true"
@@ -480,12 +498,12 @@ export const Dashboard = () => {
                     ) : (
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="15"
-                        height="15"
+                        width="16"
+                        height="16"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="1.8"
+                        strokeWidth="1.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         aria-hidden="true"
@@ -507,7 +525,7 @@ export const Dashboard = () => {
                 {copyError?.aliasId === a.id && (
                   <div
                     role="alert"
-                    className="mt-2 text-xs text-red-600 dark:text-rose-400"
+                    className="mt-2 text-xs text-[#dc2626] dark:text-[#e5484d]"
                   >
                     {copyError.message}
                   </div>
@@ -522,7 +540,7 @@ export const Dashboard = () => {
                     }}
                     className="mt-3 w-full"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <input
                         type="text"
                         aria-label="Edit description"
@@ -533,25 +551,25 @@ export const Dashboard = () => {
                           if (e.key === "Escape") cancelEditing();
                         }}
                         disabled={isSavingDesc}
-                        className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-white/15 focus:border-zinc-500 dark:focus:border-zinc-400 outline-none text-sm text-zinc-900 dark:text-zinc-100 disabled:opacity-50"
+                        className={`w-full h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 ${focusRing}`}
                       />
                       <div className="flex items-center justify-end gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={cancelEditing}
                           disabled={isSavingDesc}
-                          className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] disabled:opacity-50 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                          className={`h-8 px-3 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-50 text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors cursor-pointer ${focusRing}`}
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={isSavingDesc}
-                          className="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white disabled:opacity-50 text-xs font-medium text-zinc-50 dark:text-zinc-950 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          className={`h-8 px-3 rounded-md bg-[#171717] hover:bg-[#171717]/90 dark:bg-[#ededed] dark:hover:bg-[#ededed]/90 disabled:opacity-50 text-xs font-medium text-white dark:text-[#141415] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${focusRing}`}
                         >
                           {isSavingDesc ? (
                             <>
-                              <Spinner size={12} />
+                              <Spinner size={16} />
                               <span>Saving...</span>
                             </>
                           ) : (
@@ -561,22 +579,22 @@ export const Dashboard = () => {
                       </div>
                     </div>
                     {editError && (
-                      <div className="text-red-600 dark:text-rose-400 text-xs mt-1.5">
+                      <div className="text-[#dc2626] dark:text-[#e5484d] text-xs mt-2">
                         {editError}
                       </div>
                     )}
                   </form>
                 ) : (
                   a.description && (
-                    <div className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 break-words leading-relaxed">
+                    <div className="mt-2 pl-3.5 text-sm text-[#525252] dark:text-[#a1a1a6] break-words leading-relaxed">
                       {a.description}
                     </div>
                   )
                 )}
 
                 {/* Bottom Action Bar */}
-                <div className="mt-3.5 pt-3 border-t border-zinc-100 dark:border-white/[0.06] flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
+                <div className="mt-3 pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       role="switch"
@@ -584,31 +602,29 @@ export const Dashboard = () => {
                       aria-label={`Toggle ${a.alias}`}
                       disabled={isToggling || isDeleting}
                       onClick={() => handleToggle(a.id, a.is_active)}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${focusRing} ${
                         a.is_active
-                          ? "bg-emerald-600 dark:bg-emerald-500"
-                          : "bg-zinc-300 dark:bg-zinc-700"
+                          ? "bg-[#16a34a] dark:bg-[#4cc38a]"
+                          : "bg-[#171717]/20 dark:bg-[#ededed]/20"
                       }`}
                     >
                       <span
-                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                          a.is_active
-                            ? "translate-x-[18px]"
-                            : "translate-x-[3px]"
+                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          a.is_active ? "translate-x-4.5" : "translate-x-0.5"
                         }`}
                       />
                     </button>
                     {isToggling ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                        <Spinner size={12} />
+                      <span className="inline-flex items-center gap-2 text-xs text-[#737373] dark:text-[#85858b]">
+                        <Spinner size={16} />
                         <span>Updating...</span>
                       </span>
                     ) : (
                       <span
                         className={`text-xs font-medium ${
                           a.is_active
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-zinc-500"
+                            ? "text-[#16a34a] dark:text-[#4cc38a]"
+                            : "text-[#737373] dark:text-[#85858b]"
                         }`}
                       >
                         {a.is_active ? "Active" : "Paused"}
@@ -616,22 +632,22 @@ export const Dashboard = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     {isDeleting ? (
                       <>
                         <button
                           type="button"
                           disabled
-                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-white/10 text-xs font-medium text-zinc-400 dark:text-zinc-500 opacity-50 cursor-not-allowed"
+                          className="h-7 px-2.5 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-xs font-medium text-[#737373] dark:text-[#85858b] opacity-50 cursor-not-allowed"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           disabled
-                          className="px-2.5 py-1 rounded-md border border-red-500/30 bg-red-500/10 text-red-600 dark:text-rose-400 text-xs font-medium inline-flex items-center gap-1.5 opacity-75 cursor-not-allowed"
+                          className="h-7 px-2.5 rounded-md border border-[#dc2626]/30 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-[#dc2626] dark:text-[#e5484d] text-xs font-medium inline-flex items-center gap-2 opacity-75 cursor-not-allowed"
                         >
-                          <Spinner size={12} />
+                          <Spinner size={16} />
                           <span>Deleting...</span>
                         </button>
                       </>
@@ -640,7 +656,7 @@ export const Dashboard = () => {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-medium text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer"
+                          className={`h-7 px-2.5 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors cursor-pointer ${focusRing}`}
                         >
                           Cancel
                         </button>
@@ -648,7 +664,7 @@ export const Dashboard = () => {
                           type="button"
                           onClick={() => void handleDelete(a.id)}
                           aria-label={`Confirm delete ${a.alias}`}
-                          className="px-2.5 py-1 rounded-md border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-rose-400 text-xs font-medium transition-colors cursor-pointer"
+                          className={`h-7 px-2.5 rounded-md border border-[#dc2626]/30 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 hover:bg-[#dc2626]/20 dark:hover:bg-[#e5484d]/25 text-[#dc2626] dark:text-[#e5484d] text-xs font-medium transition-colors cursor-pointer ${focusRing}`}
                         >
                           Confirm
                         </button>
@@ -659,7 +675,7 @@ export const Dashboard = () => {
                           type="button"
                           onClick={() => startEditing(a)}
                           disabled={editingAliasId === a.id || isSavingDesc}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${focusRing}`}
                           title="Edit description"
                           aria-label={`Edit description for ${a.alias}`}
                         >
@@ -668,7 +684,7 @@ export const Dashboard = () => {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(a.id)}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] hover:bg-[#dc2626]/10 dark:hover:bg-[#e5484d]/15 transition-colors cursor-pointer ${focusRing}`}
                           title="Delete alias"
                           aria-label={`Delete ${a.alias}`}
                         >
