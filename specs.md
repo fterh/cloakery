@@ -10,66 +10,68 @@ Furthermore, it allows users to reply to these forwarded emails while preserving
 * **Disposable Aliases:** Generation of custom or randomized email aliases scoped to a user's unique username (e.g., alias@username.cloakery.io).  
 * **Seamless Forwarding:** Routing of inbound emails to a user's registered email address.  
 * **Privacy-Preserving Replies:** Dynamic generation of Reply-To headers utilizing an encoded sender format (`{alias}+{encoded_sender_email}@{username}.cloakery.io`).  
-* **Ephemeral Processing:** Zero persistent storage of email content. All email payloads are processed in-memory.  
-* **Resilient Delivery:** Failsafe mechanism that packages the original raw email as an attachment and delivers it to the user if inline processing encounters an error.  
+* **Ephemeral Processing:** No permanent retention of email content. SES temporarily stages raw emails in an AES256-encrypted S3 bucket (`InboundEmailBucket`, `inbound/` prefix) for Lambda processing; the Lambda deletes staged objects immediately upon error-free completion, and a 1-day S3 lifecycle rule (`ExpireInboundFailsafe`) expires any object retained after a processing error.  
+* **Resilient Delivery:** Failsafe mechanism that packages the original raw email as an attachment (up to 29 MiB raw size) and delivers it to the user if inline processing or delivery encounters an error, or as a precaution when an encoded `Reply-To` local-part exceeds 64 characters.  
 * **Passkey Authentication:** Highly secure, passwordless authentication using WebAuthn.
 
 ## **2\. System Architecture**
 
-The infrastructure is entirely AWS-native, utilizing serverless components to ensure zero-maintenance scaling, high availability, and low operational costs.
+The infrastructure utilizes AWS serverless components paired with Supabase for managed PostgreSQL to ensure zero-maintenance scaling, high availability, and low operational costs.
 
-* **Frontend:** Amazon S3 \+ Amazon CloudFront (Static SPA hosting)  
-* **Backend API:** Amazon API Gateway \+ AWS Lambda (RESTful endpoints)  
-* **Relational Database:** Amazon RDS (PostgreSQL)
-* **Key-Value Store:** Amazon DynamoDB (Ephemeral data and fast-access settings)
-* **Inbound Email Pipeline:** Amazon SES Inbound Routing -> Unified Email Processor Lambda -> Amazon SES
-* **Outbound Email Pipeline:** Amazon SES Inbound Routing (Reply Address) -> Unified Email Processor Lambda -> Amazon SES Outbound
+* **Frontend:** Amazon S3 \+ Amazon CloudFront (Static SPA hosting with a CloudFront Function SPA URL rewriter; CloudFront also proxies `/test`, `/auth/*`, and `/aliases*` to API Gateway)  
+* **Backend API:** Amazon API Gateway (HTTP API) \+ AWS Lambda (RESTful endpoints)  
+* **Relational Database:** Supabase (Managed PostgreSQL), queried via Kysely \+ `pg`, with schema migrations managed via Supabase CLI  
+* **Key-Value Store:** Amazon DynamoDB (Ephemeral WebAuthn authentication challenges with TTL). UI preferences (theme) and client caches are stored client-side in browser `localStorage`, not DynamoDB.  
+* **Inbound Email Pipeline:** Amazon SES Inbound Routing (shared receipt rule set activated via `EnsureSesRuleSet` Custom Resource) -> S3 Staging Bucket (AES256, 1-day failsafe TTL) -> Unified Email Processor Lambda -> Amazon SES  
+* **Outbound Email Pipeline:** Amazon SES Inbound Routing (Reply Address) -> S3 Staging Bucket -> Unified Email Processor Lambda -> Amazon SES Outbound
 
 ## **3\. Data Model**
 
-The primary relational data is housed in Amazon RDS (PostgreSQL), while transient and configuration data is managed in Amazon DynamoDB.
+The primary relational data is housed in Supabase (PostgreSQL), while transient WebAuthn authentication challenges are managed in Amazon DynamoDB.
 
-### **3.1 Relational Schema (Amazon RDS)**
+### **3.1 Relational Schema (Supabase PostgreSQL)**
 **Table: users**
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
 | id | UUID | PRIMARY KEY | Unique identifier for the user. |
-| username | VARCHAR(50) | UNIQUE, NOT NULL | Public handle used in the email sub-domain. |
+| username | VARCHAR(50) | UNIQUE, NOT NULL | Public handle used in the email sub-domain (RFC 1123 lowercase: 1–50 letters, digits, hyphens; no leading/trailing hyphens). |
 | email | VARCHAR(255) | UNIQUE, NOT NULL | The user's actual email address. |
-| created\_at | TIMESTAMPTZ | NOT NULL | System timestamp of account creation. |
-| updated\_at | TIMESTAMPTZ | NOT NULL | System timestamp of account update (auto-updated via trigger). |
+| created\_at | TIMESTAMPTZ | DEFAULT CURRENT\_TIMESTAMP, NOT NULL | System timestamp of account creation. |
+| updated\_at | TIMESTAMPTZ | DEFAULT CURRENT\_TIMESTAMP, NOT NULL | System timestamp of account update (auto-updated via trigger). |
 
 **Table: passkeys**
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
 | id | VARCHAR | PRIMARY KEY | The WebAuthn credential ID. |
-| user\_id | UUID | FOREIGN KEY (CASCADE), INDEX | Reference to users.id. |
+| user\_id | UUID | FOREIGN KEY (CASCADE), NOT NULL, INDEX | Reference to users.id. |
 | public\_key | BYTEA | NOT NULL | Stored public key for assertion. |
 | counter | BIGINT | NOT NULL | Signature counter for replay attack prevention. |
-| created\_at | TIMESTAMPTZ | NOT NULL | System timestamp of passkey creation. |
+| created\_at | TIMESTAMPTZ | DEFAULT CURRENT\_TIMESTAMP, NOT NULL | System timestamp of passkey creation. |
 
 **Table: aliases**
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
 | id | UUID | PRIMARY KEY | Unique identifier for the alias. |
-| user_id | UUID | FOREIGN KEY (CASCADE), NOT NULL | Reference to users.id. |
-| alias | VARCHAR(255) | NOT NULL | The local-part prefix (e.g., shopping). |
+| user\_id | UUID | FOREIGN KEY (CASCADE), NOT NULL | Reference to users.id. |
+| alias | VARCHAR(255) | NOT NULL | The local-part prefix (e.g., shopping), validated as 1–64 lowercase alphanumeric characters with single `-` or `_` separators. |
 | description | TEXT | | Optional description about the alias. |
-| is_active | BOOLEAN | DEFAULT TRUE | Toggle to pause/resume forwarding. |
-| created\_at | TIMESTAMPTZ | NOT NULL | System timestamp of alias creation. |
+| is\_active | BOOLEAN | DEFAULT TRUE, NOT NULL | Toggle to pause/resume forwarding. |
+| emails\_forwarded | INTEGER | DEFAULT 0, NOT NULL | Count of inbound emails successfully forwarded inline. |
+| spam\_blocked | INTEGER | DEFAULT 0, NOT NULL | Count of inbound emails dropped due to SES spam/virus verdict failures or a paused alias. |
+| created\_at | TIMESTAMPTZ | DEFAULT CURRENT\_TIMESTAMP, NOT NULL | System timestamp of alias creation. |
 
 *Constraint Note: A composite UNIQUE(user\_id, alias) constraint enforces that a user cannot create duplicate aliases. All foreign keys use ON DELETE CASCADE to ensure data integrity during user deletion.*
 
+### **3.2 Ephemeral Challenge Schema (Amazon DynamoDB)**
 
-### **3.2 Ephemeral & Settings Schema (Amazon DynamoDB)**
+**Table: CloakeryKV** (`${service}-${stage}-kv`)
 
-**Table: CloakeryKV**
-
-* **Partition Key:** pk (String). Formatted as USER\_SETTINGS\#\<uuid\> or AUTH\_CHALLENGE\#\<email\>.  
-* **Attributes:** JSON document containing UI preferences, or WebAuthn cryptographic challenges (utilizing DynamoDB TTL for automatic expiration).
+* **Partition Key:** `pk` (String). Formatted as `AUTH_CHALLENGE#<email>` (registration) or `AUTH_CHALLENGE#<username>` (login).  
+* **Attributes:** `data` (JSON payload holding the WebAuthn cryptographic challenge and associated registration/login context) and `expires_at` (Unix epoch seconds configured as the DynamoDB TTL attribute for automatic expiration).  
+* *Note: UI preferences (such as theme selection) and client caches are persisted in browser `localStorage` rather than DynamoDB.*
 
 ## **4\. Authentication & Security**
 
@@ -77,44 +79,52 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 
 ### **4.1 Registration Flow**
 
-1. **Initiate:** User submits a desired username and their email address via the client.  
-2. **Challenge:** Lambda backend generates a WebAuthn registration challenge and caches it in DynamoDB with a 5-minute TTL.  
+1. **Initiate:** User submits a desired username and their email address via the client. The backend validates RFC 1123 lowercase username syntax (1–50 characters), standard email syntax, and uniqueness.  
+2. **Challenge:** Lambda backend generates a WebAuthn registration challenge and caches it in DynamoDB under `AUTH_CHALLENGE#<email>` with a 5-minute TTL.  
 3. **Prompt:** Client-side application invokes the browser's WebAuthn API (FaceID, TouchID, YubiKey, etc.).  
-4. **Verify & Persist:** Lambda cryptographically verifies the signature, provisions the user record in RDS, and stores the public key.
-5. **Session:** A JSON Web Token (JWT) is issued and set as an HttpOnly, Secure cookie.
+4. **Verify & Persist:** Lambda cryptographically verifies the signature, provisions the user and passkey records transactionally in Supabase PostgreSQL, and deletes the challenge from DynamoDB.  
+5. **Session:** A 7-day JSON Web Token (JWT) is issued and set in the `session` cookie with `HttpOnly`, `Secure`, `SameSite=Lax`, and `Path=/`.
 
 ### **4.2 Login Flow**
 
-1. **Initiate:** User submits their username or utilizes Passkey Autofill.  
-2. **Challenge:** Backend retrieves associated credential IDs, generates an assertion challenge, and caches it in DynamoDB.  
-3. **Prompt & Verify:** Client signs the challenge; Lambda verifies the signature against the stored public\_key and increments the replay counter.  
-4. **Session:** A fresh JWT session cookie is issued.
+1. **Initiate:** User submits their username (`POST /auth/login/options`). *(Passkey Autofill / WebAuthn Conditional UI is planned as a future feature enhancement.)*  
+2. **Challenge:** Backend retrieves associated credential IDs, generates an assertion challenge, and caches it in DynamoDB under `AUTH_CHALLENGE#<username>` with a 5-minute TTL.  
+3. **Prompt & Verify:** Client signs the challenge; Lambda verifies the signature against the stored `public_key`, updates `counter` to the authenticator's new counter, and deletes the challenge from DynamoDB.  
+4. **Session:** A fresh 7-day JWT `session` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) is issued.
+
+### **4.3 Session Management**
+
+* **`GET /auth/me`:** Verifies the `session` JWT cookie and returns the authenticated user profile `{ id, username, email, emailDomain }`.  
+* **`POST /auth/logout`:** Clears the `session` cookie (`Max-Age=0`).
 
 ## **5\. Core Email Workflows**
 
 ### **5.1 Inbound Routing (Receiving)**
 
-1. **Trigger:** External sender transmits an email to `alias@username.cloakery.io`. 
-2. **Ingestion:** SES Inbound Rule triggers the Inbound Lambda Processor.  
-3. **Validation:** Lambda queries RDS to ensure the alias exists, belongs to the specified username, and is\_active \== TRUE.
+1. **Trigger:** External sender transmits an email to `alias@username.cloakery.io`.  
+2. **Ingestion:** The shared SES Inbound Rule (`ScanEnabled: true`) stages the raw email in S3 (`InboundEmailBucket`, `inbound/{messageId}`) and triggers the **Unified Email Processor Lambda** asynchronously (`InvocationType: Event`). On error-free completion, the Lambda deletes the staged S3 object; if an error occurs, the object remains until the 1-day lifecycle rule (`ExpireInboundFailsafe`) expires it.  
+3. **Validation & Filtering:**  
+   * Lambda queries Supabase PostgreSQL to verify the alias exists for the specified username (unknown aliases are dropped silently).  
+   * Direct self-emails from the user's registered `real_email` to `{alias}@{username}.cloakery.io` are blocked, logged, and reported back to `real_email` via a plain-text error notification.  
+   * If the alias is paused (`is_active == FALSE`) or SES `spamVerdict` / `virusVerdict` is `FAIL`, the email is dropped and `aliases.spam_blocked` is incremented.  
 4. **Transformation:**  
-   * Sender's email address is encoded.  
-   * The Reply-To header is mutated to: `{alias}+{encoded_sender_email}@{username}.cloakery.io`.  
-     * Ensure that the username (before `@`) does not exceed 64 characters (see [RFC 3696](https://datatracker.ietf.org/doc/html/rfc3696)).
-   * The From header is updated to reflect the Cloakery routing.  
-5. **Dispatch:** Lambda forwards the modified email to the user's real\_email via SES.  
-6. **Error Handling:** If parsing or transformation fails, a try-catch block catches the exception. The Lambda function takes the raw inbound .eml payload, attaches it to a new diagnostic email, and sends it directly to the user's real\_email to prevent data loss.
-   * This assumes the email does not exceed Lambda's 30MB payload limit.
+   * Sender's email address is encoded using unpadded lowercase base32.  
+   * The `Reply-To` header is set to: `{alias}+{encoded_sender_email}@{username}.cloakery.io`.  
+   * The `From` header is rewritten to `"Original Name (sender@example.com)" <{alias}+{encoded_sender_email}@{username}.cloakery.io>` (or `"sender@example.com" <...>` when no distinct display name is present, using RFC 2047 UTF-8 Base64 encoding for non-ASCII display names).  
+   * Existing `From`, `Reply-To`, `Return-Path`, `Sender`, `DKIM-Signature`, `DomainKey-Signature`, and `X-SES-*` headers are stripped.  
+   * If `{alias}+{encoded_sender_email}` exceeds the 64-character [RFC 3696](https://datatracker.ietf.org/doc/html/rfc3696) local-part guideline, inline forwarding is still attempted with that address, and the Lambda additionally sends a precautionary diagnostic email to `real_email` with the original raw `.eml` attached.  
+5. **Dispatch:** Lambda forwards the modified email to the user's `real_email` via SES and increments `aliases.emails_forwarded`.  
+6. **Error Handling:** If MIME parsing, transformation, or SES forwarding fails, a try-catch block catches the exception. The Lambda takes the raw inbound `.eml` payload (read from S3), attaches it as `original.eml` to a diagnostic email, and sends it to `real_email` to prevent data loss. Attachments are included for raw emails up to 29 MiB (`MAX_FALLBACK_RAW_BYTES`, leaving headroom for base64 expansion under SES's 40 MB raw email limit); larger messages still receive the diagnostic notice without the attachment.
 
 ### **5.2 Outbound Routing (Replying)**
 
 1. **Trigger:** User replies to a forwarded email. The message is sent to `{alias}+{encoded_sender_email}@{username}.cloakery.io` (using unpadded lowercase base32 encoding).  
 2. **Ingestion:** The shared SES Inbound Rule stages the message in S3 and triggers the unified Email Processor Lambda, which routes recipients containing `+` in the local-part to the outbound pipeline.  
 3. **Extraction & Validation:**  
-   * Lambda extracts `alias`, `username`, and strictly stateless `encoded_sender_email` from the recipient address, decoding and validating the external target email (and blocking self-loops).  
+   * Lambda extracts `alias`, `username`, and strictly stateless `encoded_sender_email` from the recipient address, decoding and validating the external target email (blocking self-loops to the same alias as well as any other encoded reply address `local+...@user.{domain}` on the same domain).  
    * Verifies that the alias exists and is active (`is_active == TRUE`), spam/virus verdicts pass, and a single `From` header matches the user's registered `real_email` with passing DMARC or aligned SPF authentication.  
 4. **Transformation:**  
-   * Applies a strict privacy header allowlist (preserving threading/content headers such as `Subject`, `Date`, `MIME-Version`, `Content-Type`, `Content-Transfer-Encoding`, `In-Reply-To`, and `References`) and strips all routing, client, and provider headers (`Received`, `Return-Path`, `Reply-To`, `Cc`, `Bcc`, `DKIM-Signature`, `X-*`, etc.).  
+   * Applies a strict privacy header allowlist (preserving threading, content, and priority headers: `Subject`, `Date`, `MIME-Version`, `Content-Type`, `Content-Transfer-Encoding`, `Content-Disposition`, `Content-Language`, `Content-Description`, `In-Reply-To`, `References`, `Thread-Topic`, `Thread-Index`, `Importance`, `Priority`, and `X-Priority`) and strips all other routing, client, and provider headers (`Received`, `Return-Path`, `Reply-To`, `Cc`, `Bcc`, `DKIM-Signature`, other `X-*`, etc.).  
    * Sets `From` strictly to `{alias}@{username}.cloakery.io` (no display name), `To` to the decoded external recipient, and generates a fresh `Message-ID` on `{username}.cloakery.io`.  
 5. **Dispatch & Error Handling:**  
    * Lambda utilizes SES Outbound to deliver the reply to the external recipient (without modifying inbound forwarding/blocked counters).  
@@ -123,22 +133,24 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 ## **6\. Implementation Phases**
 
 1. **Phase 1: Infrastructure Foundations**  
-   * Configure AWS services (API Gateway, SES, Lambda, CloudFront).  
+   * Configure AWS services (API Gateway, SES, Lambda, S3 inbound staging bucket, CloudFront) and shared SES receipt rule set activation (`EnsureSesRuleSet` Custom Resource).  
    * Configure SES domain identity and MX records for cloakery.io.  
 2. **Phase 2: CI/CD Pipeline Setup**  
    * Setup GitHub Actions workflows.  
    * Integrate Biome for linting/formatting and define deploy steps.  
    * Establish OIDC trust between GitHub and AWS.  
 3. **Phase 3: Passkey Authentication Logic**  
-   * Implement Registration/Login endpoints and JWT cookie management.  
-4. **Phase 4: Dashboard & Alias Management**
-   * Build S3/CloudFront SPA frontend and RDS CRUD APIs.
+   * Implement username-based WebAuthn Registration/Login endpoints and JWT cookie management (with Passkey Autofill tracked as a future enhancement).  
+4. **Phase 4: Dashboard & Alias Management**  
+   * Build S3/CloudFront SPA frontend and Supabase PostgreSQL CRUD APIs.  
 5. **Phase 5: Inbound Email Pipeline**  
    * Develop Lambda encoding logic, SES forwarding, and fallback attachment error-handling.  
 6. **Phase 6: Outbound Email Pipeline**  
-   * Develop stateless Lambda decoding logic, sender anti-spoofing verification, strict privacy header allowlist rewriting, error notifications, and unified SES Lambda routing.
+   * Develop stateless Lambda decoding logic, sender anti-spoofing verification, strict privacy header allowlist rewriting, error notifications, and unified SES Lambda routing.  
 7. **Phase 7: Initiating New ("Cold") Outbound Emails (Follow-up)**  
-   * Add a Dashboard reverse-alias address generator computing `{alias}+{encoded_recipient}@{username}.cloakery.io` so users can initiate new outbound conversations from any alias using their regular mail client.
+   * Add a Dashboard reverse-alias address generator computing `{alias}+{encoded_recipient}@{username}.cloakery.io` so users can initiate new outbound conversations from any alias using their regular mail client.  
+8. **Phase 8: Passkey Autofill (Follow-up)**  
+   * Add WebAuthn Conditional UI (`username webauthn` autofill / discoverable-credential login without requiring username entry first).
 
 ## **7\. Development & Operations**
 
@@ -146,10 +158,13 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 
 * **Language:** TypeScript (Strict Mode) across frontend and backend.  
 * **Linter & Formatter:** **Biome** for instantaneous code quality checks.  
-* **Infrastructure as Code:** Serverless framework.
+* **Infrastructure as Code:** Serverless framework.  
+* **Database Migrations:** Supabase CLI.
 
 ### **7.2 CI/CD Pipeline (GitHub Actions)**
 
-* **PR Checks:** Execution of biome check, tsc \--noEmit, and automated test suites.  
-* **Backend Deployment:** Automated deploy on merge to main, authenticated securely via GitHub OIDC.  
-* **Frontend Deployment:** Automated build, S3 sync, and CloudFront cache invalidation.
+* **Validation Checks:** On PRs and pushes to `main`, execution of `npm test` (`biome ci`, backend and frontend `tsc --noEmit`, and `vitest run`) plus AWS OIDC identity verification (`validate-cd`).  
+* **Staging & Production Deployment:** A reusable deploy workflow runs automatically on PRs (`dev` stage) and pushes to `main` (`prod` stage), authenticated securely via GitHub OIDC:  
+  * Runs Supabase database migrations (`npx supabase link` and `npx supabase db push`).  
+  * Deploys backend Lambdas and AWS infrastructure via `serverless deploy`.  
+  * Builds the frontend SPA (`npm run build:web`), syncs `./public` to S3 (`--delete`), and invalidates the CloudFront cache (`/*`).
