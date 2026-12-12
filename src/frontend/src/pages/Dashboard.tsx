@@ -620,6 +620,12 @@ export const Dashboard = () => {
                   )
                 )}
 
+                {/* Per-Alias Stats */}
+                <div className="mt-2 pl-3.5 font-mono text-xs tabular-nums text-[#737373] dark:text-[#85858b]">
+                  {a.emails_forwarded ?? 0} forwarded · {a.spam_blocked ?? 0}{" "}
+                  blocked
+                </div>
+
                 {/* Bottom Action Bar */}
                 <div className="mt-3 pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
