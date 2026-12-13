@@ -21,12 +21,12 @@ export const Landing = () => {
         {/* Left Copy Column */}
         <div className="md:col-span-6 lg:col-span-5 space-y-6">
           <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-normal tracking-[-0.025em] leading-[1.06] text-[#141a16] dark:text-[#eaefe9]">
-            Create and manage disposable email addresses
+            Disposable email addresses you can reply from
           </h1>
 
           <p className="text-base sm:text-lg leading-relaxed text-[#556058] dark:text-[#8b968e] max-w-[36rem]">
-            Forward emails to your real inbox without exposing your email
-            address. Pause or delete any alias at any time.
+            Pause or delete aliases at any time. Configurable with advanced
+            expiration options.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -42,6 +42,23 @@ export const Landing = () => {
             >
               Sign in
             </Link>
+          </div>
+
+          <div className="rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] p-3 space-y-1 text-xs shadow-[0_1px_2px_rgba(20,26,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono font-medium text-[#141a16] dark:text-[#eaefe9]">
+                shopping@you.cloakery.io
+              </span>
+              <span className="font-medium text-[#157347] dark:text-[#4cc38a]">
+                Replies stay masked
+              </span>
+            </div>
+            <div className="text-[#556058] dark:text-[#8b968e]">
+              ⇄ forwards and replies via{" "}
+              <span className="font-mono text-[#39443d] dark:text-[#b9c4bc]">
+                you@example.com
+              </span>
+            </div>
           </div>
         </div>
 
