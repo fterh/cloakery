@@ -235,7 +235,10 @@ describe("Dashboard", () => {
 
     fireEvent.change(aliasInput, { target: { value: "shopping" } });
 
-    expect(aliasInput.className).toContain("border-red-500");
+    expect(aliasInput.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByTestId("alias-composer-group").className).toContain(
+      "border-red-500",
+    );
     expect(screen.getByText("This alias is already taken.")).toBeTruthy();
     const createButton = screen.getByRole("button", {
       name: "Create",
@@ -268,8 +271,10 @@ describe("Dashboard", () => {
 
     fireEvent.change(aliasInput, { target: { value: "shopping-2" } });
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
-    expect(aliasInput.className).not.toContain("border-red-500");
-    expect(aliasInput.className).toContain("border-zinc-300");
+    expect(aliasInput.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.getByTestId("alias-composer-group").className).not.toContain(
+      "border-red-500",
+    );
     expect(createButton.disabled).toBe(false);
 
     fireEvent.change(aliasInput, { target: { value: "shopping" } });
@@ -278,8 +283,10 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(aliasInput.value).toBe("fresh-slug");
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
-    expect(aliasInput.className).not.toContain("border-red-500");
-    expect(aliasInput.className).toContain("border-zinc-300");
+    expect(aliasInput.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.getByTestId("alias-composer-group").className).not.toContain(
+      "border-red-500",
+    );
     expect(createButton.disabled).toBe(false);
   });
 
@@ -323,7 +330,7 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(
       screen.getByText(
-        "Failed to generate a unique alias locally. Please try again.",
+        "Couldn't generate an unused name. Enter a custom alias or try again.",
       ),
     ).toBeTruthy();
 
@@ -332,7 +339,7 @@ describe("Dashboard", () => {
     expect(aliasInput.value).toBe("recovered-slug");
     expect(
       screen.queryByText(
-        "Failed to generate a unique alias locally. Please try again.",
+        "Couldn't generate an unused name. Enter a custom alias or try again.",
       ),
     ).toBeNull();
   });
@@ -374,7 +381,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
 
     const editInput = screen.getByLabelText(
@@ -416,12 +423,12 @@ describe("Dashboard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Edit description for shopping" }),
+        screen.getByRole("button", { name: "Edit alias shopping" }),
       ).toBeTruthy();
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
 
     let editInput = screen.getByLabelText(
@@ -441,7 +448,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     editInput = screen.getByLabelText("Edit description") as HTMLInputElement;
     expect(editInput.value).toBe("Retail sites");
@@ -476,7 +483,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     let editInput = screen.getByLabelText(
       "Edit description",
@@ -489,7 +496,7 @@ describe("Dashboard", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     editInput = screen.getByLabelText("Edit description") as HTMLInputElement;
     fireEvent.change(editInput, { target: { value: "Saved via submit" } });
@@ -517,7 +524,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editInput = screen.getByLabelText(
       "Edit description",
@@ -547,24 +554,24 @@ describe("Dashboard", () => {
       expect(screen.getByText("First desc")).toBeTruthy();
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for first" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit alias first" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Failed to update description")).toBeTruthy();
+      expect(
+        screen.getByText("Couldn't save changes. Please try again."),
+      ).toBeTruthy();
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for second" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit alias second" }));
 
     const editInput = screen.getByLabelText(
       "Edit description",
     ) as HTMLInputElement;
     expect(editInput.value).toBe("Second desc");
-    expect(screen.queryByText("Failed to update description")).toBeNull();
+    expect(
+      screen.queryByText("Couldn't save changes. Please try again."),
+    ).toBeNull();
     expect(screen.getByText("First desc")).toBeTruthy();
   });
 
@@ -583,7 +590,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editInput = screen.getByLabelText(
       "Edit description",
@@ -592,7 +599,9 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Failed to update description")).toBeTruthy();
+      expect(
+        screen.getByText("Couldn't save changes. Please try again."),
+      ).toBeTruthy();
     });
 
     expect(
@@ -615,7 +624,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editInput = screen.getByLabelText(
       "Edit description",
@@ -624,7 +633,11 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Network error")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "Couldn't reach Cloakery. Check your connection and try again.",
+        ),
+      ).toBeTruthy();
     });
 
     expect(
@@ -632,7 +645,7 @@ describe("Dashboard", () => {
     ).toBe("Offline edit");
   });
 
-  it("renders aggregated Emails Forwarded and Spam Blocked counts across aliases", async () => {
+  it("renders aggregated active, forwarded, and blocked counts in the inline header summary", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse([
         makeAlias("first", "alias-1", null, {
@@ -653,9 +666,38 @@ describe("Dashboard", () => {
       expect(screen.getByText("17")).toBeTruthy();
     });
 
-    expect(screen.getByText("Emails Forwarded")).toBeTruthy();
-    expect(screen.getByText("7")).toBeTruthy();
-    expect(screen.getByText("Spam Blocked")).toBeTruthy();
+    const stats = screen.getByLabelText("Statistics").textContent || "";
+    expect(stats).toContain("2 active");
+    expect(stats).toContain("17 forwarded");
+    expect(stats).toContain("7 blocked");
+  });
+
+  it("displays the user's @username.emailDomain suffix inside the alias composer", async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+        emailDomain: "dev.cloakery.io",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse([]));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(
+        (screen.getByPlaceholderText("Alias name") as HTMLInputElement).value,
+      ).toBe("initial-slug");
+    });
+
+    expect(screen.getByTestId("alias-composer-group").textContent).toContain(
+      "@alice.dev.cloakery.io",
+    );
   });
 
   it("renders alias domain using user.emailDomain when provided", async () => {
@@ -678,7 +720,7 @@ describe("Dashboard", () => {
     render(<Dashboard />);
 
     await waitFor(() => {
-      expect(screen.getByText("@alice.dev.cloakery.io")).toBeTruthy();
+      expect(screen.getAllByText("@alice.dev.cloakery.io").length).toBe(2);
     });
   });
 
@@ -701,7 +743,7 @@ describe("Dashboard", () => {
     render(<Dashboard />);
 
     await waitFor(() => {
-      expect(screen.getByText("@alice.cloakery.io")).toBeTruthy();
+      expect(screen.getAllByText("@alice.cloakery.io").length).toBe(2);
     });
   });
 
@@ -846,7 +888,7 @@ describe("Dashboard", () => {
 
     // Edit description
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     fireEvent.change(screen.getByLabelText("Edit description"), {
       target: { value: "Updated desc" },
@@ -1312,7 +1354,7 @@ describe("Dashboard", () => {
 
     // Inline Edit past date
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     fireEvent.change(screen.getByLabelText("Edit expiration timezone"), {
       target: { value: "UTC" },
@@ -1361,7 +1403,7 @@ describe("Dashboard", () => {
 
     // 1. Set expiration
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     fireEvent.change(screen.getByLabelText("Edit expiration timezone"), {
       target: { value: "UTC" },
@@ -1387,7 +1429,7 @@ describe("Dashboard", () => {
 
     // 2. Clear expiration
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editForm = screen
       .getByLabelText("Edit expiration date")
@@ -1439,9 +1481,9 @@ describe("Dashboard", () => {
     expect(screen.getByText("active-one")).toBeTruthy();
 
     const stats = screen.getByLabelText("Statistics").textContent || "";
-    expect(stats).toContain("1Active Aliases");
-    expect(stats).toContain("2Emails Forwarded");
-    expect(stats).toContain("1Spam Blocked");
+    expect(stats).toContain("1 active");
+    expect(stats).toContain("2 forwarded");
+    expect(stats).toContain("1 blocked");
 
     fireEvent.change(screen.getByPlaceholderText("Alias name"), {
       target: { value: "expired-one" },
@@ -1480,7 +1522,7 @@ describe("Dashboard", () => {
 
     // Open inline edit on the soon-to-expire alias
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for short-lived" }),
+      screen.getByRole("button", { name: "Edit alias short-lived" }),
     );
     expect(screen.getByLabelText("Edit description")).toBeTruthy();
 
@@ -1495,9 +1537,9 @@ describe("Dashboard", () => {
     expect(screen.getByText("permanent")).toBeTruthy();
 
     const stats = screen.getByLabelText("Statistics").textContent || "";
-    expect(stats).toContain("1Active Aliases");
-    expect(stats).toContain("4Emails Forwarded");
-    expect(stats).toContain("0Spam Blocked");
+    expect(stats).toContain("1 active");
+    expect(stats).toContain("4 forwarded");
+    expect(stats).toContain("0 blocked");
   });
 
   it("refreshes optimistic expiration filtering on visibilitychange when returning to a tab", async () => {
@@ -1530,5 +1572,72 @@ describe("Dashboard", () => {
 
     expect(screen.queryByText("tab-expired")).toBeNull();
     expect(screen.getByText("No aliases yet.")).toBeTruthy();
+  });
+
+  it("shows a visible inline error alert when toggling an alias fails and clears it on retry", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse([makeAlias("shopping", "alias-1")]))
+      .mockResolvedValueOnce(
+        jsonResponse({ error: "Alias is unavailable" }, 500),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([
+          { ...makeAlias("shopping", "alias-1"), is_active: false },
+        ]),
+      );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    const toggle = screen.getByRole("switch", {
+      name: "Toggle shopping",
+    }) as HTMLButtonElement;
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Alias is unavailable",
+      );
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("shows a visible inline error alert when deleting an alias fails", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse([makeAlias("shopping", "alias-1")]))
+      .mockRejectedValueOnce(new Error("Offline"));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete shopping" }));
+    const confirmDeleteBtn = screen.getByRole("button", {
+      name: "Confirm delete shopping",
+    });
+    expect(confirmDeleteBtn.textContent).toBe("Delete");
+    fireEvent.click(confirmDeleteBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Couldn't reach Cloakery. Check your connection and try again.",
+      );
+    });
+    expect(screen.getByText("shopping")).toBeTruthy();
   });
 });
