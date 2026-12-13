@@ -10,6 +10,7 @@ import {
 import { generateSlug } from "random-word-slugs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ALIASES_CACHE_KEY, setCachedAliases } from "../../lib/cache";
+import { EXPIRATION_TOOLTIP_TEXT } from "../../lib/expiration";
 import { Dashboard } from "../Dashboard";
 
 vi.mock("random-word-slugs", () => ({
@@ -29,6 +30,7 @@ interface MockAlias {
   is_active: boolean;
   emails_forwarded?: number;
   spam_blocked?: number;
+  expires_at?: string | null;
   created_at: string;
 }
 
@@ -36,7 +38,11 @@ const makeAlias = (
   alias: string,
   id = `id-${alias}`,
   description: string | null = null,
-  stats?: { emails_forwarded?: number; spam_blocked?: number },
+  stats?: {
+    emails_forwarded?: number;
+    spam_blocked?: number;
+    expires_at?: string | null;
+  },
 ): MockAlias => ({
   id,
   alias,
@@ -47,6 +53,9 @@ const makeAlias = (
   }),
   ...(stats?.spam_blocked !== undefined && {
     spam_blocked: stats.spam_blocked,
+  }),
+  ...(stats?.expires_at !== undefined && {
+    expires_at: stats.expires_at,
   }),
   created_at: "2026-06-01T00:00:00.000Z",
 });
@@ -1167,5 +1176,241 @@ describe("Dashboard", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "Clipboard is unavailable",
     );
+  });
+
+  it("keeps expiration collapsed under Advanced by default and reveals date, timezone, and 23:59 tooltip when expanded", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse([]));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("No aliases yet.")).toBeTruthy();
+    });
+
+    const toggle = screen.getByRole("button", { name: /Advanced/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByLabelText("Expiration date")).toBeNull();
+
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("Expiration date")).toBeTruthy();
+    expect(screen.getByLabelText("Expiration timezone")).toBeTruthy();
+    expect(screen.getByRole("tooltip").textContent).toBe(
+      EXPIRATION_TOOLTIP_TEXT,
+    );
+  });
+
+  it("sends expiresAt: null by default and sends converted 23:59 UTC ISO for selected non-local timezone", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-13T06:00:00.000Z"));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse({ id: "a1" }, 201))
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse({ id: "a2" }, 201))
+      .mockResolvedValueOnce(
+        jsonResponse([
+          makeAlias("nyc-promo", "a2", null, {
+            expires_at: "2026-12-21T04:59:00.000Z",
+          }),
+        ]),
+      );
+    vi.mocked(generateSlug)
+      .mockReturnValueOnce("first-slug")
+      .mockReturnValueOnce("second-slug")
+      .mockReturnValueOnce("third-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(
+        (screen.getByPlaceholderText("Alias name") as HTMLInputElement).value,
+      ).toBe("first-slug");
+    });
+
+    // 1. Default creation without expiration sends expiresAt: null
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      expect(fetch).toHaveBeenNthCalledWith(2, "/aliases", {
+        method: "POST",
+        body: JSON.stringify({
+          alias: "first-slug",
+          description: "",
+          expiresAt: null,
+        }),
+      });
+    });
+
+    // 2. Expand Advanced, pick date + America/New_York -> 23:59 EST = next day 04:59 UTC
+    fireEvent.click(screen.getByRole("button", { name: /Advanced/ }));
+    const dateInput = screen.getByLabelText(
+      "Expiration date",
+    ) as HTMLInputElement;
+    const tzSelect = screen.getByLabelText(
+      "Expiration timezone",
+    ) as HTMLSelectElement;
+
+    fireEvent.change(tzSelect, { target: { value: "America/New_York" } });
+    fireEvent.change(dateInput, { target: { value: "2026-12-20" } });
+    fireEvent.change(screen.getByPlaceholderText("Alias name"), {
+      target: { value: "nyc-promo" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenNthCalledWith(4, "/aliases", {
+        method: "POST",
+        body: JSON.stringify({
+          alias: "nyc-promo",
+          description: "",
+          expiresAt: "2026-12-21T04:59:00.000Z",
+        }),
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("nyc-promo")).toBeTruthy();
+      expect(dateInput.value).toBe("");
+      const expiryLabel = screen.getByTitle("UTC: 2026-12-21T04:59:00.000Z");
+      expect(expiryLabel.textContent).toMatch(/^Expires /);
+    });
+  });
+
+  it("rejects past expiration dates in both New Alias composer and Inline Edit without calling fetch", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-13T06:00:00.000Z"));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1", "Online stores")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    // Composer past date
+    fireEvent.click(screen.getByRole("button", { name: /Advanced/ }));
+    fireEvent.change(screen.getByLabelText("Expiration timezone"), {
+      target: { value: "UTC" },
+    });
+    fireEvent.change(screen.getByLabelText("Expiration date"), {
+      target: { value: "2026-12-12" },
+    });
+    expect(
+      screen.getByText("Expiration date must be in the future"),
+    ).toBeTruthy();
+    const createBtn = screen.getByRole("button", {
+      name: "Create",
+    }) as HTMLButtonElement;
+    expect(createBtn.disabled).toBe(true);
+    fireEvent.submit(createBtn.closest("form") as HTMLFormElement);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    // Inline Edit past date
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    fireEvent.change(screen.getByLabelText("Edit expiration timezone"), {
+      target: { value: "UTC" },
+    });
+    fireEvent.change(screen.getByLabelText("Edit expiration date"), {
+      target: { value: "2026-12-12" },
+    });
+    const saveBtn = screen.getByRole("button", {
+      name: "Save",
+    }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+    fireEvent.submit(saveBtn.closest("form") as HTMLFormElement);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports setting, changing, and clearing expiration in Inline Edit via PATCH", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-13T06:00:00.000Z"));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse([makeAlias("shopping", "alias-1", "Online stores")]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([
+          makeAlias("shopping", "alias-1", "Online stores", {
+            expires_at: "2026-12-20T23:59:00.000Z",
+          }),
+        ]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([
+          makeAlias("shopping", "alias-1", "Online stores", {
+            expires_at: null,
+          }),
+        ]),
+      );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    // 1. Set expiration
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    fireEvent.change(screen.getByLabelText("Edit expiration timezone"), {
+      target: { value: "UTC" },
+    });
+    fireEvent.change(screen.getByLabelText("Edit expiration date"), {
+      target: { value: "2026-12-20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenNthCalledWith(2, "/aliases/alias-1", {
+        method: "PATCH",
+        body: JSON.stringify({
+          description: "Online stores",
+          expiresAt: "2026-12-20T23:59:00.000Z",
+        }),
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Expires /)).toBeTruthy();
+    });
+
+    // 2. Clear expiration
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for shopping" }),
+    );
+    const editForm = screen
+      .getByLabelText("Edit expiration date")
+      .closest("form") as HTMLFormElement;
+    const clearBtn = Array.from(editForm.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "Clear",
+    ) as HTMLButtonElement;
+    expect(clearBtn).toBeTruthy();
+    fireEvent.click(clearBtn);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenNthCalledWith(4, "/aliases/alias-1", {
+        method: "PATCH",
+        body: JSON.stringify({
+          description: "Online stores",
+          expiresAt: null,
+        }),
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Expires /)).toBeNull();
+    });
   });
 });
