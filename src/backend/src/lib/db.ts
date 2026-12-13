@@ -1,4 +1,4 @@
-import { type Generated, Kysely, PostgresDialect } from "kysely";
+import { type Generated, Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 
 interface UserTable {
@@ -25,6 +25,7 @@ interface AliasTable {
   is_active: boolean;
   emails_forwarded: Generated<number>;
   spam_blocked: Generated<number>;
+  expires_at: Date | null;
   created_at: Date;
 }
 
@@ -177,7 +178,22 @@ export const getAliasesByUserId = async (userId: string) => {
     .selectFrom("aliases")
     .selectAll()
     .where("user_id", "=", userId)
+    .where((eb) =>
+      eb.or([
+        eb("expires_at", "is", null),
+        eb("expires_at", ">", sql<Date>`NOW()`),
+      ]),
+    )
     .orderBy("created_at", "desc")
+    .execute();
+};
+
+export const deleteExpiredAliasesByUserId = async (userId: string) => {
+  return await db
+    .deleteFrom("aliases")
+    .where("user_id", "=", userId)
+    .where("expires_at", "is not", null)
+    .where("expires_at", "<=", sql<Date>`NOW()`)
     .execute();
 };
 
@@ -185,6 +201,7 @@ export const createAlias = async (params: {
   userId: string;
   alias: string;
   description?: string;
+  expiresAt?: Date | null;
 }) => {
   const id = crypto.randomUUID();
   await db
@@ -195,6 +212,7 @@ export const createAlias = async (params: {
       alias: params.alias,
       description: params.description ?? null,
       is_active: true,
+      expires_at: params.expiresAt ?? null,
       created_at: new Date(),
     })
     .execute();
@@ -206,6 +224,7 @@ export const updateAlias = async (params: {
   userId: string;
   isActive?: boolean;
   description?: string;
+  expiresAt?: Date | null;
 }) => {
   return await db
     .updateTable("aliases")
@@ -214,9 +233,18 @@ export const updateAlias = async (params: {
       ...(params.description !== undefined && {
         description: params.description,
       }),
+      ...(params.expiresAt !== undefined && {
+        expires_at: params.expiresAt,
+      }),
     })
     .where("id", "=", params.aliasId)
     .where("user_id", "=", params.userId)
+    .where((eb) =>
+      eb.or([
+        eb("expires_at", "is", null),
+        eb("expires_at", ">", sql<Date>`NOW()`),
+      ]),
+    )
     .execute();
 };
 
@@ -240,6 +268,7 @@ export interface InboundAliasTarget {
   realEmail: string;
   alias: string;
   isActive: boolean;
+  expiresAt?: Date | null;
 }
 
 export const getInboundAliasTarget = async (
@@ -256,6 +285,7 @@ export const getInboundAliasTarget = async (
       "users.email as realEmail",
       "aliases.alias as alias",
       "aliases.is_active as isActive",
+      "aliases.expires_at as expiresAt",
     ])
     .where("users.username", "=", username)
     .where("aliases.alias", "=", alias)

@@ -2,6 +2,7 @@ import type { SESEvent, SESEventRecord } from "aws-lambda";
 import PostalMime from "postal-mime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  deleteExpiredAliasesByUserId,
   getInboundAliasTarget,
   type InboundAliasTarget,
   incrementEmailsForwarded,
@@ -13,6 +14,7 @@ import { handler } from "../handler.js";
 import { processOutboundTarget, verifyOutboundSender } from "../outbound.js";
 
 vi.mock("../../lib/db.js", () => ({
+  deleteExpiredAliasesByUserId: vi.fn(),
   getInboundAliasTarget: vi.fn(),
   incrementEmailsForwarded: vi.fn(),
   incrementSpamBlocked: vi.fn(),
@@ -827,5 +829,99 @@ describe("unified email handler (outbound & mixed integration)", () => {
     ).rejects.toThrow(
       "Missing EMAIL_DOMAIN or INBOUND_BUCKET environment variables",
     );
+  });
+
+  it("sends outbound reply normally when expiresAt is in the future", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T06:00:00.000Z"));
+    const encoded = encodeStatelessSender("support@store.com");
+    vi.mocked(getInboundAliasTarget).mockResolvedValue({
+      ...activeTarget,
+      expiresAt: new Date("2026-12-13T06:00:01.000Z"),
+    });
+    vi.mocked(getRawEmail).mockResolvedValue(
+      Buffer.from(
+        "From: alice.real@gmail.com\r\nSubject: Re: Order\r\n\r\nThanks",
+        "utf8",
+      ),
+    );
+
+    await handler(
+      makeSesEvent({ recipients: [`shop+${encoded}@alice.cloakery.io`] }),
+    );
+
+    expect(deleteExpiredAliasesByUserId).not.toHaveBeenCalled();
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+    expect(deleteRawEmail).toHaveBeenCalledWith(
+      "test-inbound-bucket",
+      "inbound/out-msg-1",
+    );
+    vi.useRealTimers();
+  });
+
+  it("silently drops outbound reply and lazy-deletes when expiresAt is in the past or equal to now", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T06:00:00.000Z"));
+    const encoded = encodeStatelessSender("support@store.com");
+
+    for (const expiresAt of [
+      new Date("2026-12-13T05:59:59.000Z"),
+      new Date("2026-12-13T06:00:00.000Z"),
+    ]) {
+      vi.clearAllMocks();
+      vi.mocked(getInboundAliasTarget).mockResolvedValue({
+        ...activeTarget,
+        expiresAt,
+      });
+
+      await handler(
+        makeSesEvent({ recipients: [`shop+${encoded}@alice.cloakery.io`] }),
+      );
+
+      expect(deleteExpiredAliasesByUserId).toHaveBeenCalledWith("user-1");
+      expect(getRawEmail).not.toHaveBeenCalled();
+      expect(sendRawEmail).not.toHaveBeenCalled();
+      expect(deleteRawEmail).toHaveBeenCalledWith(
+        "test-inbound-bucket",
+        "inbound/out-msg-1",
+      );
+    }
+    vi.useRealTimers();
+  });
+
+  it("still drops outbound reply silently and cleans up S3 when lazy-deletion rejects", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T06:00:00.000Z"));
+    const encoded = encodeStatelessSender("support@store.com");
+    vi.mocked(getInboundAliasTarget).mockResolvedValue({
+      ...activeTarget,
+      expiresAt: new Date("2026-12-13T05:00:00.000Z"),
+    });
+    vi.mocked(deleteExpiredAliasesByUserId).mockRejectedValueOnce(
+      new Error("DB error"),
+    );
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(
+      handler(
+        makeSesEvent({ recipients: [`shop+${encoded}@alice.cloakery.io`] }),
+      ),
+    ).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Failed to lazy-delete expired aliases during email processing",
+      expect.objectContaining({
+        userId: "user-1",
+        aliasId: "alias-1",
+        error: "DB error",
+      }),
+    );
+    errorSpy.mockRestore();
+
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(deleteRawEmail).toHaveBeenCalledWith(
+      "test-inbound-bucket",
+      "inbound/out-msg-1",
+    );
+    vi.useRealTimers();
   });
 });
