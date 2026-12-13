@@ -13,9 +13,11 @@ import {
 } from "../lib/cache";
 import {
   EXPIRATION_TOOLTIP_TEXT,
+  filterUnexpiredAliases,
   formatExpirationForDisplay,
   formatIsoToDateInput,
   getLocalTimeZone,
+  getNextExpirationDelayMs,
   getSupportedTimeZones,
   getTodayDateInTimeZone,
   parseExpirationDateInTimeZone,
@@ -166,6 +168,7 @@ export const Dashboard = () => {
   const [aliases, setAliases] = useState<Alias[]>(
     () => initialCachedAliases ?? [],
   );
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(() => initialCachedAliases === null);
   const localTimeZone = useMemo(() => getLocalTimeZone(), []);
   const timeZoneOptions = useMemo(
@@ -210,6 +213,7 @@ export const Dashboard = () => {
       const resp = await fetch("/aliases");
       if (resp.ok) {
         const data: Alias[] = await resp.json();
+        setNowMs(Date.now());
         setAliases(data);
         setCachedAliases(data);
         return data;
@@ -227,7 +231,8 @@ export const Dashboard = () => {
       const data = await fetchAliases();
       if (!hasInitializedAliasRef.current) {
         hasInitializedAliasRef.current = true;
-        const slug = generateUniqueAlias((data ?? []).map((a) => a.alias));
+        const activeList = filterUnexpiredAliases(data ?? [], Date.now());
+        const slug = generateUniqueAlias(activeList.map((a) => a.alias));
         if (slug) {
           setNewAliasName(slug);
         }
@@ -293,8 +298,8 @@ export const Dashboard = () => {
         setNewExpiresDate("");
         const updated = await fetchAliases();
         const existingNames = updated
-          ? updated.map((a) => a.alias)
-          : [...aliases.map((a) => a.alias), newAliasName];
+          ? filterUnexpiredAliases(updated, Date.now()).map((a) => a.alias)
+          : [...visibleAliases.map((a) => a.alias), newAliasName];
         const nextSlug = generateUniqueAlias(existingNames);
         if (nextSlug) {
           setNewAliasName(nextSlug);
@@ -317,7 +322,7 @@ export const Dashboard = () => {
 
   const handleGenerate = () => {
     hasInitializedAliasRef.current = true;
-    const slug = generateUniqueAlias(aliases.map((a) => a.alias));
+    const slug = generateUniqueAlias(visibleAliases.map((a) => a.alias));
 
     if (slug) {
       setNewAliasName(slug);
@@ -391,14 +396,14 @@ export const Dashboard = () => {
     setEditError(null);
   };
 
-  const cancelEditing = () => {
+  const cancelEditing = useCallback(() => {
     setEditingAliasId(null);
     setEditingDesc("");
     setEditingExpiresDate("");
     setEditingTimeZone(localTimeZone);
     setIsEditingExpiryDirty(false);
     setEditError(null);
-  };
+  }, [localTimeZone]);
 
   const handleSaveDescription = async (id: string) => {
     if (isSavingDesc) return;
@@ -476,18 +481,62 @@ export const Dashboard = () => {
     }
   };
 
-  const activeCount = aliases.filter((a) => a.is_active).length;
-  const forwardedCount = aliases.reduce(
+  const visibleAliases = useMemo(
+    () => filterUnexpiredAliases(aliases, nowMs),
+    [aliases, nowMs],
+  );
+
+  useEffect(() => {
+    const delay = getNextExpirationDelayMs(aliases, nowMs);
+    if (delay === null) return;
+    const timer = setTimeout(() => {
+      setNowMs(Date.now());
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [aliases, nowMs]);
+
+  useEffect(() => {
+    const refreshNow = () => setNowMs(Date.now());
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshNow();
+      }
+    };
+    window.addEventListener("focus", refreshNow);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", refreshNow);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      editingAliasId !== null &&
+      !visibleAliases.some((a) => a.id === editingAliasId)
+    ) {
+      cancelEditing();
+    }
+    if (
+      confirmDeleteId !== null &&
+      !visibleAliases.some((a) => a.id === confirmDeleteId)
+    ) {
+      setConfirmDeleteId(null);
+    }
+  }, [editingAliasId, confirmDeleteId, visibleAliases, cancelEditing]);
+
+  const activeCount = visibleAliases.filter((a) => a.is_active).length;
+  const forwardedCount = visibleAliases.reduce(
     (sum, a) => sum + (a.emails_forwarded ?? 0),
     0,
   );
-  const blockedCount = aliases.reduce(
+  const blockedCount = visibleAliases.reduce(
     (sum, a) => sum + (a.spam_blocked ?? 0),
     0,
   );
   const isConflict = hasAliasConflict(
     newAliasName,
-    aliases.map((a) => a.alias),
+    visibleAliases.map((a) => a.alias),
   );
   const addressSuffix = `@${user?.username}.${emailDomain}`;
   const focusRing = FOCUS_RING;
@@ -734,14 +783,14 @@ export const Dashboard = () => {
             <Spinner size={16} />
             <span>Loading...</span>
           </div>
-        ) : aliases.length === 0 ? (
+        ) : visibleAliases.length === 0 ? (
           <div
             className={`${cardSurface} text-[#737373] dark:text-[#85858b] text-center py-10 text-sm`}
           >
             No aliases yet.
           </div>
         ) : (
-          aliases.map((a) => {
+          visibleAliases.map((a) => {
             const fullEmail = `${a.alias}${addressSuffix}`;
             const isCopied = copiedAliasId === a.id;
             const isToggling = Boolean(togglingIds[a.id]);

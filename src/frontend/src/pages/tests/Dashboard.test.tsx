@@ -1413,4 +1413,122 @@ describe("Dashboard", () => {
       expect(screen.queryByText(/Expires /)).toBeNull();
     });
   });
+
+  it("optimistically hides expired cached aliases immediately from list, stats, and conflict checks", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-13T10:00:00.000Z"));
+    setCachedAliases([
+      makeAlias("expired-one", "a-exp", "Old", {
+        emails_forwarded: 9,
+        spam_blocked: 4,
+        expires_at: "2026-12-13T09:59:59.000Z",
+      }),
+      makeAlias("active-one", "a-act", "Current", {
+        emails_forwarded: 2,
+        spam_blocked: 1,
+        expires_at: "2026-12-13T12:00:00.000Z",
+      }),
+    ]);
+
+    // Keep GET /aliases pending
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+
+    render(<Dashboard />);
+
+    expect(screen.queryByText("expired-one")).toBeNull();
+    expect(screen.getByText("active-one")).toBeTruthy();
+
+    const stats = screen.getByLabelText("Statistics").textContent || "";
+    expect(stats).toContain("1Active Aliases");
+    expect(stats).toContain("2Emails Forwarded");
+    expect(stats).toContain("1Spam Blocked");
+
+    fireEvent.change(screen.getByPlaceholderText("Alias name"), {
+      target: { value: "expired-one" },
+    });
+    expect(screen.queryByText("This alias is already taken.")).toBeNull();
+  });
+
+  it("optimistically hides an alias when its expiration timer fires and closes open inline edit", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T10:00:00.000Z"));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([
+        makeAlias("short-lived", "a-soon", "Flash sale", {
+          emails_forwarded: 3,
+          spam_blocked: 1,
+          expires_at: "2026-12-13T10:00:05.000Z",
+        }),
+        makeAlias("permanent", "a-perm", "Keep forever", {
+          emails_forwarded: 4,
+          spam_blocked: 0,
+          expires_at: null,
+        }),
+      ]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("short-lived")).toBeTruthy();
+    expect(screen.getByText("permanent")).toBeTruthy();
+
+    // Open inline edit on the soon-to-expire alias
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit description for short-lived" }),
+    );
+    expect(screen.getByLabelText("Edit description")).toBeTruthy();
+
+    // Advance past expiration
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText("short-lived")).toBeNull();
+    expect(screen.queryByLabelText("Edit description")).toBeNull();
+    expect(screen.getByText("permanent")).toBeTruthy();
+
+    const stats = screen.getByLabelText("Statistics").textContent || "";
+    expect(stats).toContain("1Active Aliases");
+    expect(stats).toContain("4Emails Forwarded");
+    expect(stats).toContain("0Spam Blocked");
+  });
+
+  it("refreshes optimistic expiration filtering on visibilitychange when returning to a tab", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-13T10:00:00.000Z"));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([
+        makeAlias("tab-expired", "a-tab", null, {
+          expires_at: "2026-12-13T11:00:00.000Z",
+        }),
+      ]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("tab-expired")).toBeTruthy();
+    });
+
+    // Jump system clock directly without firing setTimeout, then simulate tab becoming visible
+    vi.setSystemTime(new Date("2026-12-13T11:05:00.000Z"));
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(screen.queryByText("tab-expired")).toBeNull();
+    expect(screen.getByText("No aliases yet.")).toBeTruthy();
+  });
 });
