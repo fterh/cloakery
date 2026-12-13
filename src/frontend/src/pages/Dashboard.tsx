@@ -380,7 +380,7 @@ export const Dashboard = () => {
             <input
               type="text"
               placeholder="Description (optional)"
-              className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing}`}
+              className={`w-full sm:flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing}`}
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
               disabled={isCreating}
