@@ -12,6 +12,7 @@ export interface CachedAlias {
   is_active: boolean;
   emails_forwarded?: number;
   spam_blocked?: number;
+  expires_at?: string | null;
   created_at: string;
 }
 
@@ -41,7 +42,11 @@ const isValidAlias = (value: unknown): value is CachedAlias => {
     typeof value.created_at === "string" &&
     (value.emails_forwarded === undefined ||
       typeof value.emails_forwarded === "number") &&
-    (value.spam_blocked === undefined || typeof value.spam_blocked === "number")
+    (value.spam_blocked === undefined ||
+      typeof value.spam_blocked === "number") &&
+    (value.expires_at === undefined ||
+      value.expires_at === null ||
+      typeof value.expires_at === "string")
   );
 };
 

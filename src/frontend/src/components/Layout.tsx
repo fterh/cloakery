@@ -109,23 +109,11 @@ export const Layout = ({ children }: LayoutProps) => {
 
   const containerWidth = isLanding ? "max-w-5xl" : "max-w-3xl";
   const focusRing =
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40";
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40";
 
   return (
-    <div
-      className={`min-h-screen flex flex-col relative overflow-x-hidden font-sans ${
-        isLanding
-          ? "bg-[#f7f4ee] text-[#1f1b16] dark:bg-[#161513] dark:text-[#efe9de] selection:bg-[#1f1b16] selection:text-[#f7f4ee] dark:selection:bg-[#efe9de] dark:selection:text-[#161513]"
-          : "bg-[#fafafa] text-[#171717] dark:bg-[#141415] dark:text-[#ededed] selection:bg-[#171717] selection:text-[#fafafa] dark:selection:bg-[#ededed] dark:selection:text-[#141415]"
-      }`}
-    >
-      <header
-        className={`w-full border-b z-10 ${
-          isLanding
-            ? "border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08]"
-            : "border-[#171717]/[0.08] dark:border-[#ededed]/[0.08]"
-        }`}
-      >
+    <div className="min-h-screen flex flex-col relative overflow-x-hidden font-sans bg-[#f1f3f0] text-[#141a16] dark:bg-[#111513] dark:text-[#eaefe9] selection:bg-[#141a16] selection:text-[#f1f3f0] dark:selection:bg-[#eaefe9] dark:selection:text-[#111513]">
+      <header className="w-full border-b z-10 border-[#141a16]/[0.08] dark:border-[#eaefe9]/[0.08]">
         <div
           className={`w-full ${containerWidth} mx-auto h-14 px-4 sm:px-6 flex justify-between items-center gap-3`}
         >
@@ -157,41 +145,33 @@ export const Layout = ({ children }: LayoutProps) => {
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {!isAuthPage &&
               (isLoading ? (
-                <div className="h-8 w-20 bg-[#171717]/[0.06] dark:bg-[#ededed]/[0.06] rounded-lg" />
+                <div className="h-8 w-20 bg-[#141a16]/[0.06] dark:bg-[#eaefe9]/[0.06] rounded-lg" />
               ) : user ? (
                 <>
-                  <span className="text-xs font-mono text-[#737373] dark:text-[#85858b] truncate max-w-32 sm:max-w-48">
+                  <span className="text-xs font-medium text-[#556058] dark:text-[#8b968e] truncate max-w-32 sm:max-w-48">
                     {user.username}
                   </span>
                   <button
                     type="button"
                     onClick={handleLogout}
                     disabled={isLoggingOut}
-                    className={`h-8 px-3 rounded-lg border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-60 disabled:cursor-not-allowed text-xs font-medium text-[#525252] dark:text-[#a1a1a6] inline-flex items-center gap-2 transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
+                    className={`h-8 px-3 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-60 disabled:cursor-not-allowed text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] inline-flex items-center gap-2 transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
                   >
                     {isLoggingOut && <Spinner size={16} />}
-                    <span>Logout</span>
+                    <span>Sign out</span>
                   </button>
                 </>
               ) : (
                 <>
                   <Link
                     to="/login"
-                    className={`h-8 px-3 rounded-lg inline-flex items-center text-xs sm:text-sm font-medium transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isLanding
-                        ? "text-[#5e554a] dark:text-[#aaa398] hover:text-[#1f1b16] dark:hover:text-[#efe9de]"
-                        : "text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]"
-                    } ${focusRing}`}
+                    className={`h-8 px-3 rounded-lg inline-flex items-center text-xs sm:text-sm font-medium transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] ${focusRing}`}
                   >
                     Sign in
                   </Link>
                   <Link
                     to="/register"
-                    className={`h-8 px-4 rounded-lg inline-flex items-center text-xs sm:text-sm font-medium transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${
-                      isLanding
-                        ? "bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#1f1b16]/90 dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-[#efe9de]/90"
-                        : "bg-[#171717] text-white hover:bg-[#171717]/90 dark:bg-[#ededed] dark:text-[#141415] dark:hover:bg-[#ededed]/90"
-                    } ${focusRing}`}
+                    className={`h-8 px-4 rounded-lg inline-flex items-center text-xs sm:text-sm font-medium transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] bg-[#141a16] text-[#fafbf9] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:text-[#111513] dark:hover:bg-[#eaefe9]/90 ${focusRing}`}
                   >
                     Create account
                   </Link>
@@ -203,11 +183,7 @@ export const Layout = ({ children }: LayoutProps) => {
               onClick={cycleTheme}
               aria-label={themeLabel}
               title={themeLabel}
-              className={`h-8 w-8 rounded-lg border inline-flex items-center justify-center transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer shrink-0 ${
-                isLanding
-                  ? "border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] text-[#7b7266] dark:text-[#8a847a] hover:text-[#1f1b16] dark:hover:text-[#efe9de] hover:bg-[#efe9df] dark:hover:bg-[#262421]"
-                  : "border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-[#f4f4f5] dark:hover:bg-[#232325]"
-              } ${focusRing}`}
+              className={`h-8 w-8 rounded-lg border inline-flex items-center justify-center transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer shrink-0 border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] ${focusRing}`}
             >
               <ThemeIcon theme={theme} />
             </button>
@@ -218,7 +194,7 @@ export const Layout = ({ children }: LayoutProps) => {
       <main
         className={`flex-grow flex flex-col items-center ${
           isDashboard ? "justify-start" : "justify-center"
-        } px-4 sm:px-6 relative z-10 w-full ${containerWidth} mx-auto text-center`}
+        } px-4 sm:px-6 relative z-10 w-full ${containerWidth} mx-auto`}
       >
         {children}
       </main>

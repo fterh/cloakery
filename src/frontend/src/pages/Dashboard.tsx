@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Spinner } from "../components/Spinner";
 import { useAuth } from "../lib/AuthContext";
 import {
@@ -11,8 +11,153 @@ import {
   getCachedAliases,
   setCachedAliases,
 } from "../lib/cache";
+import {
+  EXPIRATION_TOOLTIP_TEXT,
+  filterUnexpiredAliases,
+  formatExpirationForDisplay,
+  formatIsoToDateInput,
+  getLocalTimeZone,
+  getNextExpirationDelayMs,
+  getSupportedTimeZones,
+  getTodayDateInTimeZone,
+  parseExpirationDateInTimeZone,
+  type TimeZoneOption,
+} from "../lib/expiration";
 
 type Alias = CachedAlias;
+
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40";
+
+interface ExpirationFieldsProps {
+  idPrefix: string;
+  dateAriaLabel: string;
+  timeZoneAriaLabel: string;
+  dateValue: string;
+  timeZone: string;
+  timeZoneOptions: TimeZoneOption[];
+  disabled: boolean;
+  onDateChange: (value: string) => void;
+  onTimeZoneChange: (value: string) => void;
+  onClear: () => void;
+  validationError: string | null;
+  previewIso: string | null;
+}
+
+const ExpirationFields = ({
+  idPrefix,
+  dateAriaLabel,
+  timeZoneAriaLabel,
+  dateValue,
+  timeZone,
+  timeZoneOptions,
+  disabled,
+  onDateChange,
+  onTimeZoneChange,
+  onClear,
+  validationError,
+  previewIso,
+}: ExpirationFieldsProps) => {
+  const inputId = `${idPrefix}-expiration-date`;
+  const tooltipId = `${idPrefix}-expiration-tooltip`;
+  const minDate = getTodayDateInTimeZone(timeZone);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5">
+        <label
+          htmlFor={inputId}
+          className="text-xs text-[#556058] dark:text-[#8b968e]"
+        >
+          Expiration date (optional)
+        </label>
+        <div className="relative inline-flex items-center group">
+          <button
+            type="button"
+            aria-label={EXPIRATION_TOOLTIP_TEXT}
+            aria-describedby={tooltipId}
+            title={EXPIRATION_TOOLTIP_TEXT}
+            className={`inline-flex items-center justify-center rounded text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] transition-colors cursor-help ${FOCUS_RING}`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4" />
+              <path d="M12 8h.01" />
+            </svg>
+          </button>
+          <span
+            id={tooltipId}
+            role="tooltip"
+            className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-20 w-60 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#141a16] dark:bg-[#202723] px-2.5 py-2 text-xs leading-snug text-[#fafbf9] dark:text-[#eaefe9] shadow-sm"
+          >
+            {EXPIRATION_TOOLTIP_TEXT}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <input
+            id={inputId}
+            type="date"
+            aria-label={dateAriaLabel}
+            min={minDate}
+            value={dateValue}
+            onChange={(e) => onDateChange(e.target.value)}
+            disabled={disabled}
+            className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] tabular-nums text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+          />
+          {dateValue && (
+            <button
+              type="button"
+              onClick={onClear}
+              disabled={disabled}
+              className={`h-9 px-2.5 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] disabled:opacity-50 text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors shrink-0 cursor-pointer ${FOCUS_RING}`}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <select
+          aria-label={timeZoneAriaLabel}
+          value={timeZone}
+          onChange={(e) => onTimeZoneChange(e.target.value)}
+          disabled={disabled}
+          className={`w-full sm:w-56 h-9 px-2.5 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+        >
+          {timeZoneOptions.map((tz) => (
+            <option key={tz.value} value={tz.value}>
+              {tz.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {validationError ? (
+        <p className="text-xs text-[#c92a2a] dark:text-[#e55353]">
+          {validationError}
+        </p>
+      ) : (
+        previewIso && (
+          <p className="text-xs tabular-nums text-[#556058] dark:text-[#8b968e]">
+            Expires {formatExpirationForDisplay(previewIso)}
+          </p>
+        )
+      )}
+    </div>
+  );
+};
 
 export const Dashboard = () => {
   const { user } = useAuth();
@@ -23,9 +168,18 @@ export const Dashboard = () => {
   const [aliases, setAliases] = useState<Alias[]>(
     () => initialCachedAliases ?? [],
   );
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(() => initialCachedAliases === null);
+  const localTimeZone = useMemo(() => getLocalTimeZone(), []);
+  const timeZoneOptions = useMemo(
+    () => getSupportedTimeZones(localTimeZone),
+    [localTimeZone],
+  );
   const [newAliasName, setNewAliasName] = useState("");
   const [newAliasDesc, setNewAliasDesc] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [newExpiresDate, setNewExpiresDate] = useState("");
+  const [newTimeZone, setNewTimeZone] = useState(localTimeZone);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
@@ -33,10 +187,17 @@ export const Dashboard = () => {
   const [deletingIds, setDeletingIds] = useState<Record<string, boolean>>({});
   const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
   const [editingDesc, setEditingDesc] = useState("");
+  const [editingExpiresDate, setEditingExpiresDate] = useState("");
+  const [editingTimeZone, setEditingTimeZone] = useState(localTimeZone);
+  const [isEditingExpiryDirty, setIsEditingExpiryDirty] = useState(false);
   const [isSavingDesc, setIsSavingDesc] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [copiedAliasId, setCopiedAliasId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<{
+    aliasId: string;
+    message: string;
+  } | null>(null);
+  const [actionError, setActionError] = useState<{
     aliasId: string;
     message: string;
   } | null>(null);
@@ -56,6 +217,7 @@ export const Dashboard = () => {
       const resp = await fetch("/aliases");
       if (resp.ok) {
         const data: Alias[] = await resp.json();
+        setNowMs(Date.now());
         setAliases(data);
         setCachedAliases(data);
         return data;
@@ -73,7 +235,8 @@ export const Dashboard = () => {
       const data = await fetchAliases();
       if (!hasInitializedAliasRef.current) {
         hasInitializedAliasRef.current = true;
-        const slug = generateUniqueAlias((data ?? []).map((a) => a.alias));
+        const activeList = filterUnexpiredAliases(data ?? [], Date.now());
+        const slug = generateUniqueAlias(activeList.map((a) => a.alias));
         if (slug) {
           setNewAliasName(slug);
         }
@@ -81,10 +244,49 @@ export const Dashboard = () => {
     })();
   }, [fetchAliases]);
 
+  const newExpiryValidation = useMemo(() => {
+    if (!newExpiresDate) return null;
+    return parseExpirationDateInTimeZone(newExpiresDate, newTimeZone);
+  }, [newExpiresDate, newTimeZone]);
+
+  const newExpiryError =
+    newExpiryValidation && !newExpiryValidation.ok
+      ? newExpiryValidation.error
+      : null;
+  const newExpiryPreviewIso = newExpiryValidation?.ok
+    ? newExpiryValidation.iso
+    : null;
+
+  const editingExpiryValidation = useMemo(() => {
+    if (!editingExpiresDate) return null;
+    return parseExpirationDateInTimeZone(editingExpiresDate, editingTimeZone);
+  }, [editingExpiresDate, editingTimeZone]);
+
+  const editingExpiryError =
+    isEditingExpiryDirty &&
+    editingExpiryValidation &&
+    !editingExpiryValidation.ok
+      ? editingExpiryValidation.error
+      : null;
+  const editingExpiryPreviewIso = editingExpiryValidation?.ok
+    ? editingExpiryValidation.iso
+    : null;
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isCreating) return;
     setError(null);
+
+    let resolvedExpiresAt: string | null = null;
+    if (newExpiresDate) {
+      const parsed = parseExpirationDateInTimeZone(newExpiresDate, newTimeZone);
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+      resolvedExpiresAt = parsed.iso;
+    }
+
     setIsCreating(true);
     try {
       const resp = await fetch("/aliases", {
@@ -92,21 +294,23 @@ export const Dashboard = () => {
         body: JSON.stringify({
           alias: newAliasName,
           description: newAliasDesc,
+          expiresAt: resolvedExpiresAt,
         }),
       });
       if (resp.ok) {
         setNewAliasDesc("");
+        setNewExpiresDate("");
         const updated = await fetchAliases();
         const existingNames = updated
-          ? updated.map((a) => a.alias)
-          : [...aliases.map((a) => a.alias), newAliasName];
+          ? filterUnexpiredAliases(updated, Date.now()).map((a) => a.alias)
+          : [...visibleAliases.map((a) => a.alias), newAliasName];
         const nextSlug = generateUniqueAlias(existingNames);
         if (nextSlug) {
           setNewAliasName(nextSlug);
         } else {
           setNewAliasName("");
           setError(
-            "Failed to generate a unique alias locally. Please try again.",
+            "Couldn't generate an unused name. Enter a custom alias or try again.",
           );
         }
       } else {
@@ -114,7 +318,7 @@ export const Dashboard = () => {
         setError(data.error || "Failed to create alias");
       }
     } catch {
-      setError("Network error");
+      setError("Couldn't reach Cloakery. Check your connection and try again.");
     } finally {
       setIsCreating(false);
     }
@@ -122,13 +326,15 @@ export const Dashboard = () => {
 
   const handleGenerate = () => {
     hasInitializedAliasRef.current = true;
-    const slug = generateUniqueAlias(aliases.map((a) => a.alias));
+    const slug = generateUniqueAlias(visibleAliases.map((a) => a.alias));
 
     if (slug) {
       setNewAliasName(slug);
       setError(null);
     } else {
-      setError("Failed to generate a unique alias locally. Please try again.");
+      setError(
+        "Couldn't generate an unused name. Enter a custom alias or try again.",
+      );
     }
   };
 
@@ -163,6 +369,7 @@ export const Dashboard = () => {
 
   const handleToggle = async (id: string, currentStatus: boolean) => {
     if (togglingIds[id] || deletingIds[id]) return;
+    setActionError((cur) => (cur?.aliasId === id ? null : cur));
     setTogglingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, {
@@ -171,9 +378,25 @@ export const Dashboard = () => {
       });
       if (resp.ok) {
         await fetchAliases();
+      } else {
+        let errorMessage = "Couldn't update alias status. Please try again.";
+        try {
+          const data: { error?: string } = await resp.json();
+          if (data?.error) {
+            errorMessage = data.error;
+          }
+        } catch {
+          // Non-JSON or empty error bodies fall back to default message
+        }
+        setActionError({ aliasId: id, message: errorMessage });
       }
     } catch (err) {
       console.error("Failed to toggle", err);
+      setActionError({
+        aliasId: id,
+        message:
+          "Couldn't reach Cloakery. Check your connection and try again.",
+      });
     } finally {
       setTogglingIds((prev) => {
         const { [id]: _, ...rest } = prev;
@@ -186,31 +409,65 @@ export const Dashboard = () => {
     setConfirmDeleteId(null);
     setEditingAliasId(alias.id);
     setEditingDesc(alias.description ?? "");
+    setEditingExpiresDate(
+      alias.expires_at
+        ? formatIsoToDateInput(alias.expires_at, localTimeZone)
+        : "",
+    );
+    setEditingTimeZone(localTimeZone);
+    setIsEditingExpiryDirty(false);
     setEditError(null);
   };
 
-  const cancelEditing = () => {
+  const cancelEditing = useCallback(() => {
     setEditingAliasId(null);
     setEditingDesc("");
+    setEditingExpiresDate("");
+    setEditingTimeZone(localTimeZone);
+    setIsEditingExpiryDirty(false);
     setEditError(null);
-  };
+  }, [localTimeZone]);
 
   const handleSaveDescription = async (id: string) => {
     if (isSavingDesc) return;
-    setIsSavingDesc(true);
     setEditError(null);
+
+    const payload: { description: string; expiresAt?: string | null } = {
+      description: editingDesc,
+    };
+
+    if (isEditingExpiryDirty) {
+      if (!editingExpiresDate) {
+        payload.expiresAt = null;
+      } else {
+        const parsed = parseExpirationDateInTimeZone(
+          editingExpiresDate,
+          editingTimeZone,
+        );
+        if (!parsed.ok) {
+          setEditError(parsed.error);
+          return;
+        }
+        payload.expiresAt = parsed.iso;
+      }
+    }
+
+    setIsSavingDesc(true);
     try {
       const resp = await fetch(`/aliases/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({ description: editingDesc }),
+        body: JSON.stringify(payload),
       });
       if (resp.ok) {
         await fetchAliases();
         setEditingAliasId(null);
         setEditingDesc("");
+        setEditingExpiresDate("");
+        setEditingTimeZone(localTimeZone);
+        setIsEditingExpiryDirty(false);
         setEditError(null);
       } else {
-        let errorMessage = "Failed to update description";
+        let errorMessage = "Couldn't save changes. Please try again.";
         try {
           const data: { error?: string } = await resp.json();
           if (data?.error) {
@@ -222,7 +479,9 @@ export const Dashboard = () => {
         setEditError(errorMessage);
       }
     } catch {
-      setEditError("Network error");
+      setEditError(
+        "Couldn't reach Cloakery. Check your connection and try again.",
+      );
     } finally {
       setIsSavingDesc(false);
     }
@@ -230,15 +489,32 @@ export const Dashboard = () => {
 
   const handleDelete = async (id: string) => {
     if (deletingIds[id]) return;
+    setActionError((cur) => (cur?.aliasId === id ? null : cur));
     setConfirmDeleteId((cur) => (cur === id ? null : cur));
     setDeletingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, { method: "DELETE" });
       if (resp.ok) {
         await fetchAliases();
+      } else {
+        let errorMessage = "Couldn't delete alias. Please try again.";
+        try {
+          const data: { error?: string } = await resp.json();
+          if (data?.error) {
+            errorMessage = data.error;
+          }
+        } catch {
+          // Non-JSON or empty error bodies fall back to default message
+        }
+        setActionError({ aliasId: id, message: errorMessage });
       }
     } catch (err) {
       console.error("Failed to delete", err);
+      setActionError({
+        aliasId: id,
+        message:
+          "Couldn't reach Cloakery. Check your connection and try again.",
+      });
     } finally {
       setDeletingIds((prev) => {
         const { [id]: _, ...rest } = prev;
@@ -247,86 +523,134 @@ export const Dashboard = () => {
     }
   };
 
-  const activeCount = aliases.filter((a) => a.is_active).length;
-  const forwardedCount = aliases.reduce(
+  const visibleAliases = useMemo(
+    () => filterUnexpiredAliases(aliases, nowMs),
+    [aliases, nowMs],
+  );
+
+  useEffect(() => {
+    const delay = getNextExpirationDelayMs(aliases, nowMs);
+    if (delay === null) return;
+    const timer = setTimeout(() => {
+      setNowMs(Date.now());
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [aliases, nowMs]);
+
+  useEffect(() => {
+    const refreshNow = () => setNowMs(Date.now());
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshNow();
+      }
+    };
+    window.addEventListener("focus", refreshNow);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", refreshNow);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      editingAliasId !== null &&
+      !visibleAliases.some((a) => a.id === editingAliasId)
+    ) {
+      cancelEditing();
+    }
+    if (
+      confirmDeleteId !== null &&
+      !visibleAliases.some((a) => a.id === confirmDeleteId)
+    ) {
+      setConfirmDeleteId(null);
+    }
+  }, [editingAliasId, confirmDeleteId, visibleAliases, cancelEditing]);
+
+  const activeCount = visibleAliases.filter((a) => a.is_active).length;
+  const forwardedCount = visibleAliases.reduce(
     (sum, a) => sum + (a.emails_forwarded ?? 0),
     0,
   );
-  const blockedCount = aliases.reduce(
+  const blockedCount = visibleAliases.reduce(
     (sum, a) => sum + (a.spam_blocked ?? 0),
     0,
   );
   const isConflict = hasAliasConflict(
     newAliasName,
-    aliases.map((a) => a.alias),
+    visibleAliases.map((a) => a.alias),
   );
   const addressSuffix = `@${user?.username}.${emailDomain}`;
-  const focusRing =
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40";
+  const focusRing = FOCUS_RING;
   const cardSurface =
-    "rounded-2xl border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]";
+    "rounded-xl border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] shadow-[0_1px_2px_rgba(20,26,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]";
 
   return (
     <div className="w-full text-left py-6 sm:py-10 space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717] dark:text-[#ededed]">
-          Aliases
-        </h1>
-        <p className="text-xs font-mono text-[#737373] dark:text-[#85858b]">
-          {user?.email
-            ? `Forwarding to ${user.email}`
-            : "Manage your cloaked email addresses"}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#141a16] dark:text-[#eaefe9]">
+            Aliases
+          </h1>
+          <section
+            aria-label="Statistics"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-[#556058] dark:text-[#8b968e]"
+          >
+            <span>
+              <strong className="font-medium text-[#141a16] dark:text-[#eaefe9]">
+                {activeCount}
+              </strong>{" "}
+              active
+            </span>
+            <span>
+              <strong className="font-medium text-[#141a16] dark:text-[#eaefe9]">
+                {forwardedCount}
+              </strong>{" "}
+              forwarded
+            </span>
+            <span>
+              <strong className="font-medium text-[#141a16] dark:text-[#eaefe9]">
+                {blockedCount}
+              </strong>{" "}
+              blocked
+            </span>
+          </section>
+        </div>
+        <p className="text-xs text-[#556058] dark:text-[#8b968e]">
+          {user?.email ? (
+            <>
+              Forwarding to{" "}
+              <span className="font-mono text-[#39443d] dark:text-[#b9c4bc]">
+                {user.email}
+              </span>
+            </>
+          ) : (
+            "Manage your cloaked email addresses"
+          )}
         </p>
       </div>
 
-      {/* Compact 3-Column Metrics Strip */}
-      <section
-        aria-label="Statistics"
-        className={`${cardSurface} grid grid-cols-3 divide-x divide-[#171717]/[0.07] dark:divide-[#ededed]/[0.07]`}
-      >
-        <div className="p-4 sm:p-5">
-          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
-            {activeCount}
-          </div>
-          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
-            Active Aliases
-          </div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
-            {forwardedCount}
-          </div>
-          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
-            Emails Forwarded
-          </div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
-            {blockedCount}
-          </div>
-          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
-            Spam Blocked
-          </div>
-        </div>
-      </section>
-
       {/* Create Alias Composer */}
       <section className={`${cardSurface} p-4 sm:p-5 space-y-3`}>
-        <h2 className="text-xs font-medium text-[#525252] dark:text-[#a1a1a6]">
+        <h2 className="text-xs font-medium text-[#39443d] dark:text-[#b9c4bc]">
           New alias
         </h2>
 
         <form onSubmit={handleCreate} className="space-y-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div
+              data-testid="alias-composer-group"
+              className={`grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:items-center rounded-lg border overflow-hidden bg-[#f1f3f0] dark:bg-[#111513] transition-colors focus-within:ring-2 focus-within:ring-[#157347]/40 dark:focus-within:ring-[#4cc38a]/40 ${
+                isConflict
+                  ? "border-red-500"
+                  : "border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11]"
+              }`}
+            >
               <input
                 type="text"
                 placeholder="Alias name"
-                className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border font-mono text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing} ${
-                  isConflict
-                    ? "border-red-500"
-                    : "border-zinc-300 dark:border-[#ededed]/[0.08]"
-                }`}
+                aria-invalid={isConflict}
+                className="min-w-0 sm:flex-1 h-9 px-3 bg-transparent font-mono text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] focus:outline-none disabled:opacity-50"
                 value={newAliasName}
                 onChange={(e) => {
                   hasInitializedAliasRef.current = true;
@@ -341,7 +665,7 @@ export const Dashboard = () => {
                 disabled={isCreating}
                 aria-label="Regenerate"
                 title="Regenerate alias"
-                className={`h-9 px-3 rounded-lg border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#525252] dark:text-[#a1a1a6] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
+                className={`sm:order-3 h-9 px-3 border-l border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -362,9 +686,15 @@ export const Dashboard = () => {
                 </svg>
                 <span className="hidden sm:inline">Regenerate</span>
               </button>
+              <span
+                title={addressSuffix}
+                className="col-span-2 sm:order-2 border-t sm:border-t-0 border-[#141a16]/[0.08] dark:border-[#eaefe9]/[0.08] bg-[#e7ebe6] dark:bg-[#202723] sm:bg-transparent dark:sm:bg-transparent px-3 py-1.5 sm:py-0 sm:px-2.5 font-mono text-xs break-all sm:break-normal sm:truncate sm:max-w-[50%] sm:shrink-0 select-none text-[#556058] dark:text-[#8b968e]"
+              >
+                {addressSuffix}
+              </span>
             </div>
             {isConflict && (
-              <p className="mt-2 text-xs text-[#dc2626] dark:text-[#e5484d]">
+              <p className="mt-2 text-xs text-[#c92a2a] dark:text-[#e55353]">
                 This alias is already taken.
               </p>
             )}
@@ -374,18 +704,18 @@ export const Dashboard = () => {
             <input
               type="text"
               placeholder="Description (optional)"
-              className={`w-full sm:flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing}`}
+              className={`w-full sm:flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${focusRing}`}
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
               disabled={isCreating}
             />
             <button
               type="submit"
-              disabled={isConflict || isCreating}
+              disabled={isConflict || isCreating || newExpiryError !== null}
               className={`w-full sm:w-auto sm:px-5 h-9 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${focusRing} ${
-                isConflict || isCreating
-                  ? "bg-[#171717]/10 text-[#737373] dark:bg-[#ededed]/10 dark:text-[#85858b] cursor-not-allowed"
-                  : "bg-[#171717] text-white hover:bg-[#171717]/90 dark:bg-[#ededed] dark:text-[#141415] dark:hover:bg-[#ededed]/90 active:scale-[0.98] cursor-pointer"
+                isConflict || isCreating || newExpiryError !== null
+                  ? "bg-[#141a16]/10 text-[#556058] dark:bg-[#eaefe9]/10 dark:text-[#8b968e] cursor-not-allowed"
+                  : "bg-[#141a16] text-[#fafbf9] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:text-[#111513] dark:hover:bg-[#eaefe9]/90 active:scale-[0.98] cursor-pointer"
               }`}
             >
               {isCreating ? (
@@ -398,14 +728,79 @@ export const Dashboard = () => {
               )}
             </button>
           </div>
+
+          <div className="space-y-3">
+            <button
+              type="button"
+              aria-expanded={showAdvanced}
+              aria-controls="new-alias-advanced"
+              onClick={() => setShowAdvanced((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] rounded transition-colors cursor-pointer ${focusRing}`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className={`transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  showAdvanced ? "rotate-90" : ""
+                }`}
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+              <span>Advanced</span>
+              {!showAdvanced && newExpiresDate && (
+                <span className="tabular-nums text-[#39443d] dark:text-[#b9c4bc] pl-1">
+                  Expires {newExpiresDate}
+                </span>
+              )}
+            </button>
+
+            {showAdvanced && (
+              <div
+                id="new-alias-advanced"
+                className="pt-1 border-l-2 border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] pl-3"
+              >
+                <ExpirationFields
+                  idPrefix="new"
+                  dateAriaLabel="Expiration date"
+                  timeZoneAriaLabel="Expiration timezone"
+                  dateValue={newExpiresDate}
+                  timeZone={newTimeZone}
+                  timeZoneOptions={timeZoneOptions}
+                  disabled={isCreating}
+                  onDateChange={(value) => {
+                    setNewExpiresDate(value);
+                    setError(null);
+                  }}
+                  onTimeZoneChange={(value) => {
+                    setNewTimeZone(value);
+                    setError(null);
+                  }}
+                  onClear={() => {
+                    setNewExpiresDate("");
+                    setError(null);
+                  }}
+                  validationError={newExpiryError}
+                  previewIso={newExpiryPreviewIso}
+                />
+              </div>
+            )}
+          </div>
           {error && (
-            <div className="text-[#dc2626] dark:text-[#e5484d] text-xs">
+            <div className="text-[#c92a2a] dark:text-[#e55353] text-xs">
               {error}
             </div>
           )}
         </form>
 
-        <p className="pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-start gap-2 text-xs leading-relaxed text-[#737373] dark:text-[#85858b]">
+        <p className="pt-3 border-t border-[#141a16]/[0.08] dark:border-[#eaefe9]/[0.08] flex items-start gap-2 text-xs leading-relaxed text-[#556058] dark:text-[#8b968e]">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="16"
@@ -425,7 +820,7 @@ export const Dashboard = () => {
           </svg>
           <span>
             Add{" "}
-            <code className="font-mono text-[#171717] dark:text-[#ededed] bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded">
+            <code className="font-mono text-[#141a16] dark:text-[#eaefe9] bg-[#e7ebe6] dark:bg-[#202723] px-1.5 py-0.5 rounded">
               *.{emailDomain}
             </code>{" "}
             to your safe sender list to ensure forwarded emails are delivered
@@ -434,135 +829,223 @@ export const Dashboard = () => {
         </p>
       </section>
 
-      {/* Alias List */}
-      <section className="space-y-3">
+      {/* Alias Ledger */}
+      <section>
         {loading ? (
-          <div className="flex items-center justify-center gap-2 text-[#737373] dark:text-[#85858b] py-8 text-sm">
+          <div className="flex items-center justify-center gap-2 text-[#556058] dark:text-[#8b968e] py-8 text-sm">
             <Spinner size={16} />
             <span>Loading...</span>
           </div>
-        ) : aliases.length === 0 ? (
+        ) : visibleAliases.length === 0 ? (
           <div
-            className={`${cardSurface} text-[#737373] dark:text-[#85858b] text-center py-10 text-sm`}
+            className={`${cardSurface} text-[#556058] dark:text-[#8b968e] text-center py-10 text-sm`}
           >
             No aliases yet.
           </div>
         ) : (
-          aliases.map((a) => {
-            const fullEmail = `${a.alias}${addressSuffix}`;
-            const isCopied = copiedAliasId === a.id;
-            const isToggling = Boolean(togglingIds[a.id]);
-            const isConfirmingDelete = confirmDeleteId === a.id;
-            const isDeleting = Boolean(deletingIds[a.id]);
+          <div
+            className={`${cardSurface} divide-y divide-[#141a16]/[0.08] dark:divide-[#eaefe9]/[0.08]`}
+          >
+            {visibleAliases.map((a) => {
+              const fullEmail = `${a.alias}${addressSuffix}`;
+              const isCopied = copiedAliasId === a.id;
+              const isToggling = Boolean(togglingIds[a.id]);
+              const isConfirmingDelete = confirmDeleteId === a.id;
+              const isDeleting = Boolean(deletingIds[a.id]);
 
-            return (
-              <article
-                key={a.id}
-                className={`${cardSurface} p-4 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  a.is_active ? "" : "opacity-75"
-                }`}
-              >
-                {/* Top Row: Relay Status Dot + Stacked Alias/Domain + Copy Button */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2 min-w-0 flex-1">
-                    <span
-                      className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${
-                        a.is_active
-                          ? "bg-[#16a34a] dark:bg-[#4cc38a]"
-                          : "bg-[#737373] dark:bg-[#85858b]"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={`font-mono text-sm font-medium leading-5 break-all ${
+              return (
+                <article
+                  key={a.id}
+                  className={`p-4 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    a.is_active ? "" : "opacity-75"
+                  }`}
+                >
+                  {/* Top Row: Switch + Alias Address + Compact Actions */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={a.is_active}
+                        aria-label={`Toggle ${a.alias}`}
+                        disabled={isToggling || isDeleting}
+                        onClick={() => handleToggle(a.id, a.is_active)}
+                        className={`mt-0.5 relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${focusRing} ${
                           a.is_active
-                            ? "text-[#171717] dark:text-[#ededed]"
-                            : "text-[#525252] dark:text-[#a1a1a6]"
+                            ? "bg-[#157347] dark:bg-[#4cc38a]"
+                            : "bg-[#141a16]/20 dark:bg-[#eaefe9]/20"
                         }`}
                       >
-                        {a.alias}
-                      </div>
-                      <div className="font-mono text-xs text-[#737373] dark:text-[#85858b] leading-4 break-all mt-1">
-                        {addressSuffix}
+                        <span
+                          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            a.is_active ? "translate-x-4.5" : "translate-x-0.5"
+                          }`}
+                        />
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono text-sm leading-5 break-all">
+                          <span
+                            className={`font-medium ${
+                              a.is_active
+                                ? "text-[#141a16] dark:text-[#eaefe9]"
+                                : "text-[#39443d] dark:text-[#b9c4bc]"
+                            }`}
+                          >
+                            {a.alias}
+                          </span>
+                          <span className="text-xs text-[#556058] dark:text-[#8b968e]">
+                            {addressSuffix}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(a.id, fullEmail)}
-                    aria-label={`Copy ${fullEmail}`}
-                    title="Copy email address"
-                    className={`shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer ${focusRing} ${
-                      isCopied
-                        ? "h-8 px-3 bg-[#16a34a]/10 dark:bg-[#4cc38a]/15 border-[#16a34a]/30 dark:border-[#4cc38a]/30 text-[#16a34a] dark:text-[#4cc38a]"
-                        : "h-8 w-8 border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed]"
-                    }`}
-                  >
-                    {isCopied ? (
-                      <>
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span className="text-xs font-medium">Copied</span>
-                      </>
-                    ) : (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(a.id, fullEmail)}
+                        aria-label={`Copy ${fullEmail}`}
+                        title="Copy email address"
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-md border transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer ${focusRing} ${
+                          isCopied
+                            ? "h-7 px-2.5 bg-[#157347]/10 dark:bg-[#4cc38a]/15 border-[#157347]/30 dark:border-[#4cc38a]/30 text-[#157347] dark:text-[#4cc38a]"
+                            : "h-7 w-7 border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9]"
+                        }`}
                       >
-                        <rect
-                          width="14"
-                          height="14"
-                          x="8"
-                          y="8"
-                          rx="2"
-                          ry="2"
-                        />
-                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
+                        {isCopied ? (
+                          <>
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            <span className="text-xs font-medium">Copied</span>
+                          </>
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect
+                              width="14"
+                              height="14"
+                              x="8"
+                              y="8"
+                              rx="2"
+                              ry="2"
+                            />
+                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                          </svg>
+                        )}
+                      </button>
 
-                {copyError?.aliasId === a.id && (
-                  <div
-                    role="alert"
-                    className="mt-2 text-xs text-[#dc2626] dark:text-[#e5484d]"
-                  >
-                    {copyError.message}
+                      {isDeleting ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled
+                            className="h-7 px-2.5 rounded-md border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-xs font-medium text-[#556058] dark:text-[#8b968e] opacity-50 cursor-not-allowed"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled
+                            className="h-7 px-2.5 rounded-md border border-[#c92a2a]/30 dark:border-[#e55353]/30 bg-[#c92a2a]/10 dark:bg-[#e55353]/15 text-[#c92a2a] dark:text-[#e55353] text-xs font-medium inline-flex items-center gap-2 opacity-75 cursor-not-allowed"
+                          >
+                            <Spinner size={14} />
+                            <span>Deleting...</span>
+                          </button>
+                        </>
+                      ) : isConfirmingDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className={`h-7 px-2.5 rounded-md border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors cursor-pointer ${focusRing}`}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(a.id)}
+                            aria-label={`Confirm delete ${a.alias}`}
+                            className={`h-7 px-2.5 rounded-md border border-[#c92a2a]/30 dark:border-[#e55353]/30 bg-[#c92a2a]/10 dark:bg-[#e55353]/15 hover:bg-[#c92a2a]/20 dark:hover:bg-[#e55353]/25 text-[#c92a2a] dark:text-[#e55353] text-xs font-medium transition-colors cursor-pointer ${focusRing}`}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(a)}
+                            disabled={editingAliasId === a.id || isSavingDesc}
+                            className={`h-7 px-2 rounded-md text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${focusRing}`}
+                            title="Edit alias"
+                            aria-label={`Edit alias ${a.alias}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(a.id)}
+                            className={`h-7 px-2 rounded-md text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#c92a2a] dark:hover:text-[#e55353] hover:bg-[#c92a2a]/10 dark:hover:bg-[#e55353]/15 transition-colors cursor-pointer ${focusRing}`}
+                            title="Delete alias"
+                            aria-label={`Delete ${a.alias}`}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                )}
 
-                {/* Middle Row: Description or Full-Width Inline Editor */}
-                {editingAliasId === a.id ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void handleSaveDescription(a.id);
-                    }}
-                    className="mt-3 w-full"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  {copyError?.aliasId === a.id && (
+                    <div
+                      role="alert"
+                      className="mt-2 pl-12 text-xs text-[#c92a2a] dark:text-[#e55353]"
+                    >
+                      {copyError.message}
+                    </div>
+                  )}
+
+                  {actionError?.aliasId === a.id && (
+                    <div
+                      role="alert"
+                      className="mt-2 pl-12 text-xs text-[#c92a2a] dark:text-[#e55353]"
+                    >
+                      {actionError.message}
+                    </div>
+                  )}
+
+                  {/* Middle Row: Description or Full-Width Inline Editor */}
+                  {editingAliasId === a.id ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSaveDescription(a.id);
+                      }}
+                      className="mt-3 pl-12 w-full space-y-3"
+                    >
                       <input
                         type="text"
                         aria-label="Edit description"
@@ -573,158 +1056,98 @@ export const Dashboard = () => {
                           if (e.key === "Escape") cancelEditing();
                         }}
                         disabled={isSavingDesc}
-                        className={`w-full h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 ${focusRing}`}
+                        className={`w-full h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 ${focusRing}`}
                       />
-                      <div className="flex items-center justify-end gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={cancelEditing}
-                          disabled={isSavingDesc}
-                          className={`h-8 px-3 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-50 text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors cursor-pointer ${focusRing}`}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={isSavingDesc}
-                          className={`h-8 px-3 rounded-md bg-[#171717] hover:bg-[#171717]/90 dark:bg-[#ededed] dark:hover:bg-[#ededed]/90 disabled:opacity-50 text-xs font-medium text-white dark:text-[#141415] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${focusRing}`}
-                        >
-                          {isSavingDesc ? (
-                            <>
-                              <Spinner size={16} />
-                              <span>Saving...</span>
-                            </>
-                          ) : (
-                            "Save"
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                    {editError && (
-                      <div className="text-[#dc2626] dark:text-[#e5484d] text-xs mt-2">
-                        {editError}
-                      </div>
-                    )}
-                  </form>
-                ) : (
-                  a.description && (
-                    <div className="mt-2 pl-3.5 text-sm text-[#525252] dark:text-[#a1a1a6] break-words leading-relaxed">
-                      {a.description}
-                    </div>
-                  )
-                )}
-
-                {/* Per-Alias Stats */}
-                <div className="mt-2 pl-3.5 font-mono text-xs tabular-nums text-[#737373] dark:text-[#85858b]">
-                  {a.emails_forwarded ?? 0} forwarded · {a.spam_blocked ?? 0}{" "}
-                  blocked
-                </div>
-
-                {/* Bottom Action Bar */}
-                <div className="mt-3 pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={a.is_active}
-                      aria-label={`Toggle ${a.alias}`}
-                      disabled={isToggling || isDeleting}
-                      onClick={() => handleToggle(a.id, a.is_active)}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${focusRing} ${
-                        a.is_active
-                          ? "bg-[#16a34a] dark:bg-[#4cc38a]"
-                          : "bg-[#171717]/20 dark:bg-[#ededed]/20"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          a.is_active ? "translate-x-4.5" : "translate-x-0.5"
-                        }`}
+                      <ExpirationFields
+                        idPrefix={`edit-${a.id}`}
+                        dateAriaLabel="Edit expiration date"
+                        timeZoneAriaLabel="Edit expiration timezone"
+                        dateValue={editingExpiresDate}
+                        timeZone={editingTimeZone}
+                        timeZoneOptions={timeZoneOptions}
+                        disabled={isSavingDesc}
+                        onDateChange={(value) => {
+                          setEditingExpiresDate(value);
+                          setIsEditingExpiryDirty(true);
+                          setEditError(null);
+                        }}
+                        onTimeZoneChange={(value) => {
+                          setEditingTimeZone(value);
+                          setIsEditingExpiryDirty(true);
+                          setEditError(null);
+                        }}
+                        onClear={() => {
+                          setEditingExpiresDate("");
+                          setIsEditingExpiryDirty(true);
+                          setEditError(null);
+                        }}
+                        validationError={editingExpiryError}
+                        previewIso={editingExpiryPreviewIso}
                       />
-                    </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[#c92a2a] dark:text-[#e55353] text-xs">
+                          {editError}
+                        </div>
+                        <div className="flex items-center justify-end gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={cancelEditing}
+                            disabled={isSavingDesc}
+                            className={`h-8 px-3 rounded-md border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-50 text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors cursor-pointer ${focusRing}`}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={
+                              isSavingDesc || editingExpiryError !== null
+                            }
+                            className={`h-8 px-3 rounded-md bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 disabled:opacity-50 text-xs font-medium text-[#fafbf9] dark:text-[#111513] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${focusRing}`}
+                          >
+                            {isSavingDesc ? (
+                              <>
+                                <Spinner size={16} />
+                                <span>Saving...</span>
+                              </>
+                            ) : (
+                              "Save"
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  ) : (
+                    a.description && (
+                      <div className="mt-1.5 pl-12 text-sm text-[#39443d] dark:text-[#b9c4bc] break-words leading-relaxed">
+                        {a.description}
+                      </div>
+                    )
+                  )}
+
+                  {/* Per-Alias Stats & Quiet Status */}
+                  <div className="mt-1.5 pl-12 text-xs tabular-nums text-[#556058] dark:text-[#8b968e] flex flex-wrap items-center gap-x-3 gap-y-1">
                     {isToggling ? (
-                      <span className="inline-flex items-center gap-2 text-xs text-[#737373] dark:text-[#85858b]">
-                        <Spinner size={16} />
+                      <span className="inline-flex items-center gap-1.5">
+                        <Spinner size={12} />
                         <span>Updating...</span>
                       </span>
-                    ) : (
-                      <span
-                        className={`text-xs font-medium ${
-                          a.is_active
-                            ? "text-[#16a34a] dark:text-[#4cc38a]"
-                            : "text-[#737373] dark:text-[#85858b]"
-                        }`}
-                      >
-                        {a.is_active ? "Active" : "Paused"}
+                    ) : !a.is_active ? (
+                      <span className="font-medium text-[#39443d] dark:text-[#b9c4bc]">
+                        Paused
+                      </span>
+                    ) : null}
+                    <span>{a.emails_forwarded ?? 0} forwarded</span>
+                    <span>{a.spam_blocked ?? 0} blocked</span>
+                    {a.expires_at && (
+                      <span title={`UTC: ${a.expires_at}`}>
+                        Expires {formatExpirationForDisplay(a.expires_at)}
                       </span>
                     )}
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isDeleting ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled
-                          className="h-7 px-2.5 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-xs font-medium text-[#737373] dark:text-[#85858b] opacity-50 cursor-not-allowed"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          disabled
-                          className="h-7 px-2.5 rounded-md border border-[#dc2626]/30 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-[#dc2626] dark:text-[#e5484d] text-xs font-medium inline-flex items-center gap-2 opacity-75 cursor-not-allowed"
-                        >
-                          <Spinner size={16} />
-                          <span>Deleting...</span>
-                        </button>
-                      </>
-                    ) : isConfirmingDelete ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className={`h-7 px-2.5 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors cursor-pointer ${focusRing}`}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(a.id)}
-                          aria-label={`Confirm delete ${a.alias}`}
-                          className={`h-7 px-2.5 rounded-md border border-[#dc2626]/30 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 hover:bg-[#dc2626]/20 dark:hover:bg-[#e5484d]/25 text-[#dc2626] dark:text-[#e5484d] text-xs font-medium transition-colors cursor-pointer ${focusRing}`}
-                        >
-                          Confirm
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => startEditing(a)}
-                          disabled={editingAliasId === a.id || isSavingDesc}
-                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${focusRing}`}
-                          title="Edit description"
-                          aria-label={`Edit description for ${a.alias}`}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(a.id)}
-                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] hover:bg-[#dc2626]/10 dark:hover:bg-[#e5484d]/15 transition-colors cursor-pointer ${focusRing}`}
-                          title="Delete alias"
-                          aria-label={`Delete ${a.alias}`}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })
+                </article>
+              );
+            })}
+          </div>
         )}
       </section>
     </div>

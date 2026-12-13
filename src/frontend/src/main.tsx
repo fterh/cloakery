@@ -1,3 +1,6 @@
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
 import React from "react";
 import ReactDom from "react-dom/client";
 import App from "./App";
