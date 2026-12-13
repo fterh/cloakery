@@ -8,6 +8,7 @@ Furthermore, it allows users to reply to these forwarded emails while preserving
 ### **1.1 Core Features**
 
 * **Disposable Aliases:** Generation of custom or randomized email aliases scoped to a user's unique username (e.g., alias@username.cloakery.io).  
+* **Alias Expiration (TTL):** Optional timezone-aware expiration date (expiring at 23:59 on the selected date in the chosen IANA timezone, stored as UTC `TIMESTAMPTZ`), configurable on creation and editable or clearable afterward; expired aliases are excluded and lazy-deleted on alias fetch (`GET /aliases`), creation (`POST /aliases`), and email processing, and optimistically hidden on the client.  
 * **Seamless Forwarding:** Routing of inbound emails to a user's registered email address.  
 * **Privacy-Preserving Replies:** Dynamic generation of Reply-To headers utilizing an encoded sender format (`{alias}+{encoded_sender_email}@{username}.cloakery.io`).  
 * **Ephemeral Processing:** No permanent retention of email content. SES temporarily stages raw emails in an AES256-encrypted S3 bucket (`InboundEmailBucket`, `inbound/` prefix) for Lambda processing; the Lambda deletes staged objects immediately upon error-free completion, and a 1-day S3 lifecycle rule (`ExpireInboundFailsafe`) expires any object retained after a processing error.  
@@ -61,9 +62,12 @@ The primary relational data is housed in Supabase (PostgreSQL), while transient 
 | is\_active | BOOLEAN | DEFAULT TRUE, NOT NULL | Toggle to pause/resume forwarding. |
 | emails\_forwarded | INTEGER | DEFAULT 0, NOT NULL | Count of inbound emails successfully forwarded inline. |
 | spam\_blocked | INTEGER | DEFAULT 0, NOT NULL | Count of inbound emails dropped due to SES spam/virus verdict failures or a paused alias. |
+| expires\_at | TIMESTAMPTZ | | Optional UTC expiration timestamp (nullable). |
 | created\_at | TIMESTAMPTZ | DEFAULT CURRENT\_TIMESTAMP, NOT NULL | System timestamp of alias creation. |
 
-*Constraint Note: A composite UNIQUE(user\_id, alias) constraint enforces that a user cannot create duplicate aliases. All foreign keys use ON DELETE CASCADE to ensure data integrity during user deletion.*
+*Constraint Note: A composite UNIQUE(user\_id, alias) constraint enforces that a user cannot create duplicate aliases, and a partial index `idx_aliases_user_expires_at` on `(user_id, expires_at) WHERE expires_at IS NOT NULL` supports efficient expiration filtering and lazy deletion.
+`GET /aliases` and `POST /aliases` lazy-delete expired aliases for the authenticated user (`DELETE ... WHERE user_id = $1 AND expires_at IS NOT NULL AND expires_at <= NOW()`), while `PATCH /aliases/:id` only updates unexpired aliases (`expires_at IS NULL OR expires_at > NOW()`).
+All foreign keys use ON DELETE CASCADE to ensure data integrity during user deletion.*
 
 ### **3.2 Ephemeral Challenge Schema (Amazon DynamoDB)**
 
@@ -104,7 +108,7 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 1. **Trigger:** External sender transmits an email to `alias@username.cloakery.io`.  
 2. **Ingestion:** The shared SES Inbound Rule (`ScanEnabled: true`) stages the raw email in S3 (`InboundEmailBucket`, `inbound/{messageId}`) and triggers the **Unified Email Processor Lambda** asynchronously (`InvocationType: Event`). On error-free completion, the Lambda deletes the staged S3 object; if an error occurs, the object remains until the 1-day lifecycle rule (`ExpireInboundFailsafe`) expires it.  
 3. **Validation & Filtering:**  
-   * Lambda queries Supabase PostgreSQL to verify the alias exists for the specified username (unknown aliases are dropped silently).  
+   * Lambda queries Supabase PostgreSQL to verify the alias exists and is not expired (`expires_at IS NULL OR expires_at > NOW()`) for the specified username; unknown or expired aliases are dropped silently (without incrementing `spam_blocked`), and encountering an expired alias triggers lazy deletion of all expired aliases for that user.  
    * Direct self-emails from the user's registered `real_email` to `{alias}@{username}.cloakery.io` are blocked, logged, and reported back to `real_email` via a plain-text error notification.  
    * If the alias is paused (`is_active == FALSE`) or SES `spamVerdict` / `virusVerdict` is `FAIL`, the email is dropped and `aliases.spam_blocked` is incremented.  
 4. **Transformation:**  
@@ -122,13 +126,13 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 2. **Ingestion:** The shared SES Inbound Rule stages the message in S3 and triggers the unified Email Processor Lambda, which routes recipients containing `+` in the local-part to the outbound pipeline.  
 3. **Extraction & Validation:**  
    * Lambda extracts `alias`, `username`, and strictly stateless `encoded_sender_email` from the recipient address, decoding and validating the external target email (blocking self-loops to the same alias as well as any other encoded reply address `local+...@user.{domain}` on the same domain).  
-   * Verifies that the alias exists and is active (`is_active == TRUE`), spam/virus verdicts pass, and a single `From` header matches the user's registered `real_email` with passing DMARC or aligned SPF authentication.  
+   * Verifies that the alias exists, is not expired (`expires_at IS NULL OR expires_at > NOW()`), and is active (`is_active == TRUE`), spam/virus verdicts pass, and a single `From` header matches the user's registered `real_email` with passing DMARC or aligned SPF authentication.  
 4. **Transformation:**  
    * Applies a strict privacy header allowlist (preserving threading, content, and priority headers: `Subject`, `Date`, `MIME-Version`, `Content-Type`, `Content-Transfer-Encoding`, `Content-Disposition`, `Content-Language`, `Content-Description`, `In-Reply-To`, `References`, `Thread-Topic`, `Thread-Index`, `Importance`, `Priority`, and `X-Priority`) and strips all other routing, client, and provider headers (`Received`, `Return-Path`, `Reply-To`, `Cc`, `Bcc`, `DKIM-Signature`, other `X-*`, etc.).  
    * Sets `From` strictly to `{alias}@{username}.cloakery.io` (no display name), `To` to the decoded external recipient, and generates a fresh `Message-ID` on `{username}.cloakery.io`.  
 5. **Dispatch & Error Handling:**  
    * Lambda utilizes SES Outbound to deliver the reply to the external recipient (without modifying inbound forwarding/blocked counters).  
-   * Unauthorized/spoofed attempts on `{alias}+{encoded}@{username}.cloakery.io`, direct sends from the user's registered email to `{alias}@{username}.cloakery.io`, and other outbound failures (paused alias, malformed reply address, spam/virus block, SES error) are aborted/dropped externally, logged to CloudWatch, and reported to the user's registered `real_email` via a plain-text notification email. Unknown aliases are dropped and logged silently.
+   * Unauthorized/spoofed attempts on `{alias}+{encoded}@{username}.cloakery.io`, direct sends from the user's registered email to `{alias}@{username}.cloakery.io`, and other outbound failures (paused alias, malformed reply address, spam/virus block, SES error) are aborted/dropped externally, logged to CloudWatch, and reported to the user's registered `real_email` via a plain-text notification email. Unknown or expired aliases are dropped and logged silently (without sending an error notification), and encountering an expired alias triggers lazy deletion of all expired aliases for that user.
 
 ## **6\. Implementation Phases**
 
