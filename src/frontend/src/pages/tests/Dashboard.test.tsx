@@ -235,7 +235,10 @@ describe("Dashboard", () => {
 
     fireEvent.change(aliasInput, { target: { value: "shopping" } });
 
-    expect(aliasInput.className).toContain("border-red-500");
+    expect(aliasInput.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByTestId("alias-composer-group").className).toContain(
+      "border-red-500",
+    );
     expect(screen.getByText("This alias is already taken.")).toBeTruthy();
     const createButton = screen.getByRole("button", {
       name: "Create",
@@ -268,8 +271,10 @@ describe("Dashboard", () => {
 
     fireEvent.change(aliasInput, { target: { value: "shopping-2" } });
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
-    expect(aliasInput.className).not.toContain("border-red-500");
-    expect(aliasInput.className).toContain("border-zinc-300");
+    expect(aliasInput.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.getByTestId("alias-composer-group").className).not.toContain(
+      "border-red-500",
+    );
     expect(createButton.disabled).toBe(false);
 
     fireEvent.change(aliasInput, { target: { value: "shopping" } });
@@ -278,8 +283,10 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(aliasInput.value).toBe("fresh-slug");
     expect(screen.queryByText("This alias is already taken.")).toBeNull();
-    expect(aliasInput.className).not.toContain("border-red-500");
-    expect(aliasInput.className).toContain("border-zinc-300");
+    expect(aliasInput.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.getByTestId("alias-composer-group").className).not.toContain(
+      "border-red-500",
+    );
     expect(createButton.disabled).toBe(false);
   });
 
@@ -632,7 +639,7 @@ describe("Dashboard", () => {
     ).toBe("Offline edit");
   });
 
-  it("renders aggregated Emails Forwarded and Spam Blocked counts across aliases", async () => {
+  it("renders aggregated active, forwarded, and blocked counts in the inline header summary", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse([
         makeAlias("first", "alias-1", null, {
@@ -653,9 +660,38 @@ describe("Dashboard", () => {
       expect(screen.getByText("17")).toBeTruthy();
     });
 
-    expect(screen.getByText("Emails Forwarded")).toBeTruthy();
-    expect(screen.getByText("7")).toBeTruthy();
-    expect(screen.getByText("Spam Blocked")).toBeTruthy();
+    const stats = screen.getByLabelText("Statistics").textContent || "";
+    expect(stats).toContain("2 active");
+    expect(stats).toContain("17 forwarded");
+    expect(stats).toContain("7 blocked");
+  });
+
+  it("displays the user's @username.emailDomain suffix inside the alias composer", async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: "user-1",
+        username: "alice",
+        email: "alice@example.com",
+        emailDomain: "dev.cloakery.io",
+      },
+      isLoading: false,
+      loadMyDetails: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse([]));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(
+        (screen.getByPlaceholderText("Alias name") as HTMLInputElement).value,
+      ).toBe("initial-slug");
+    });
+
+    expect(screen.getByTestId("alias-composer-group").textContent).toContain(
+      "@alice.dev.cloakery.io",
+    );
   });
 
   it("renders alias domain using user.emailDomain when provided", async () => {
@@ -678,7 +714,7 @@ describe("Dashboard", () => {
     render(<Dashboard />);
 
     await waitFor(() => {
-      expect(screen.getByText("@alice.dev.cloakery.io")).toBeTruthy();
+      expect(screen.getAllByText("@alice.dev.cloakery.io").length).toBe(2);
     });
   });
 
@@ -701,7 +737,7 @@ describe("Dashboard", () => {
     render(<Dashboard />);
 
     await waitFor(() => {
-      expect(screen.getByText("@alice.cloakery.io")).toBeTruthy();
+      expect(screen.getAllByText("@alice.cloakery.io").length).toBe(2);
     });
   });
 
@@ -1439,9 +1475,9 @@ describe("Dashboard", () => {
     expect(screen.getByText("active-one")).toBeTruthy();
 
     const stats = screen.getByLabelText("Statistics").textContent || "";
-    expect(stats).toContain("1Active Aliases");
-    expect(stats).toContain("2Emails Forwarded");
-    expect(stats).toContain("1Spam Blocked");
+    expect(stats).toContain("1 active");
+    expect(stats).toContain("2 forwarded");
+    expect(stats).toContain("1 blocked");
 
     fireEvent.change(screen.getByPlaceholderText("Alias name"), {
       target: { value: "expired-one" },
@@ -1495,9 +1531,9 @@ describe("Dashboard", () => {
     expect(screen.getByText("permanent")).toBeTruthy();
 
     const stats = screen.getByLabelText("Statistics").textContent || "";
-    expect(stats).toContain("1Active Aliases");
-    expect(stats).toContain("4Emails Forwarded");
-    expect(stats).toContain("0Spam Blocked");
+    expect(stats).toContain("1 active");
+    expect(stats).toContain("4 forwarded");
+    expect(stats).toContain("0 blocked");
   });
 
   it("refreshes optimistic expiration filtering on visibilitychange when returning to a tab", async () => {
