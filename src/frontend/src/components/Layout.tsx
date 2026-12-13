@@ -158,7 +158,7 @@ export const Layout = ({ children }: LayoutProps) => {
                     className={`h-8 px-3 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-60 disabled:cursor-not-allowed text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] inline-flex items-center gap-2 transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
                   >
                     {isLoggingOut && <Spinner size={16} />}
-                    <span>Logout</span>
+                    <span>Sign out</span>
                   </button>
                 </>
               ) : (

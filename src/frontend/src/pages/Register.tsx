@@ -30,7 +30,7 @@ export const Register = () => {
     if (!usernameValid || !emailValid || loading) return;
     setLoading(true);
     try {
-      setFeedback("Fetching options...");
+      setFeedback("Preparing passkey...");
 
       // 1. Get options from server
       const respOptions = await fetch("/auth/register/options", {
@@ -53,13 +53,13 @@ export const Register = () => {
       }
 
       const options = await respOptions.json();
-      setFeedback("Options received. Signature requested...");
+      setFeedback("Confirm with your passkey...");
 
       // 2. Start WebAuthn Registration
       const attestationResponse = await startRegistration({
         optionsJSON: options,
       });
-      setFeedback("Signature generated. Verifying...");
+      setFeedback("Creating account...");
 
       // 3. Send response back to server
       const respVerify = await fetch("/auth/register/verify", {
@@ -80,7 +80,7 @@ export const Register = () => {
       const message =
         err instanceof Error ? err.message : "An unknown error occurred";
       console.error(err);
-      setFeedback(`Error: ${message}`, true);
+      setFeedback(message, true);
     } finally {
       setLoading(false);
     }

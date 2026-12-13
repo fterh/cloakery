@@ -49,7 +49,7 @@ describe("Login", () => {
     const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
     fireEvent.submit(usernameInput.closest("form") as HTMLFormElement);
 
-    expect(screen.getByText("Please enter your username")).toBeTruthy();
+    expect(screen.getByText("Enter your username to sign in.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -86,6 +86,67 @@ describe("Login", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: "alex" }),
+    });
+  });
+
+  it("displays plain-language passkey progress states without WebAuthn jargon", async () => {
+    let resolveOptions!: (res: Response) => void;
+    let resolveAssertion!: (val: never) => void;
+    let resolveVerify!: (res: Response) => void;
+
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveOptions = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveVerify = resolve;
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(startAuthentication).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAssertion = resolve as (val: never) => void;
+        }),
+    );
+
+    render(<Login />);
+
+    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
+    fireEvent.change(usernameInput, { target: { value: "alex" } });
+    fireEvent.submit(usernameInput.closest("form") as HTMLFormElement);
+
+    expect(screen.getByText("Preparing passkey...")).toBeTruthy();
+
+    resolveOptions(
+      new Response(JSON.stringify({ challenge: "abc" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Confirm with your passkey...")).toBeTruthy();
+    });
+
+    resolveAssertion({ id: "cred-1" } as never);
+    await waitFor(() => {
+      expect(screen.getByText("Signing in...")).toBeTruthy();
+    });
+
+    resolveVerify(
+      new Response(JSON.stringify({ verified: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Signed in, redirecting...")).toBeTruthy();
     });
   });
 });

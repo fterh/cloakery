@@ -197,6 +197,10 @@ export const Dashboard = () => {
     aliasId: string;
     message: string;
   } | null>(null);
+  const [actionError, setActionError] = useState<{
+    aliasId: string;
+    message: string;
+  } | null>(null);
   const hasInitializedAliasRef = useRef(false);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -306,7 +310,7 @@ export const Dashboard = () => {
         } else {
           setNewAliasName("");
           setError(
-            "Failed to generate a unique alias locally. Please try again.",
+            "Couldn't generate an unused name. Enter a custom alias or try again.",
           );
         }
       } else {
@@ -314,7 +318,7 @@ export const Dashboard = () => {
         setError(data.error || "Failed to create alias");
       }
     } catch {
-      setError("Network error");
+      setError("Couldn't reach Cloakery. Check your connection and try again.");
     } finally {
       setIsCreating(false);
     }
@@ -328,7 +332,9 @@ export const Dashboard = () => {
       setNewAliasName(slug);
       setError(null);
     } else {
-      setError("Failed to generate a unique alias locally. Please try again.");
+      setError(
+        "Couldn't generate an unused name. Enter a custom alias or try again.",
+      );
     }
   };
 
@@ -363,6 +369,7 @@ export const Dashboard = () => {
 
   const handleToggle = async (id: string, currentStatus: boolean) => {
     if (togglingIds[id] || deletingIds[id]) return;
+    setActionError((cur) => (cur?.aliasId === id ? null : cur));
     setTogglingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, {
@@ -371,9 +378,25 @@ export const Dashboard = () => {
       });
       if (resp.ok) {
         await fetchAliases();
+      } else {
+        let errorMessage = "Couldn't update alias status. Please try again.";
+        try {
+          const data: { error?: string } = await resp.json();
+          if (data?.error) {
+            errorMessage = data.error;
+          }
+        } catch {
+          // Non-JSON or empty error bodies fall back to default message
+        }
+        setActionError({ aliasId: id, message: errorMessage });
       }
     } catch (err) {
       console.error("Failed to toggle", err);
+      setActionError({
+        aliasId: id,
+        message:
+          "Couldn't reach Cloakery. Check your connection and try again.",
+      });
     } finally {
       setTogglingIds((prev) => {
         const { [id]: _, ...rest } = prev;
@@ -444,7 +467,7 @@ export const Dashboard = () => {
         setIsEditingExpiryDirty(false);
         setEditError(null);
       } else {
-        let errorMessage = "Failed to update description";
+        let errorMessage = "Couldn't save changes. Please try again.";
         try {
           const data: { error?: string } = await resp.json();
           if (data?.error) {
@@ -456,7 +479,9 @@ export const Dashboard = () => {
         setEditError(errorMessage);
       }
     } catch {
-      setEditError("Network error");
+      setEditError(
+        "Couldn't reach Cloakery. Check your connection and try again.",
+      );
     } finally {
       setIsSavingDesc(false);
     }
@@ -464,15 +489,32 @@ export const Dashboard = () => {
 
   const handleDelete = async (id: string) => {
     if (deletingIds[id]) return;
+    setActionError((cur) => (cur?.aliasId === id ? null : cur));
     setConfirmDeleteId((cur) => (cur === id ? null : cur));
     setDeletingIds((prev) => ({ ...prev, [id]: true }));
     try {
       const resp = await fetch(`/aliases/${id}`, { method: "DELETE" });
       if (resp.ok) {
         await fetchAliases();
+      } else {
+        let errorMessage = "Couldn't delete alias. Please try again.";
+        try {
+          const data: { error?: string } = await resp.json();
+          if (data?.error) {
+            errorMessage = data.error;
+          }
+        } catch {
+          // Non-JSON or empty error bodies fall back to default message
+        }
+        setActionError({ aliasId: id, message: errorMessage });
       }
     } catch (err) {
       console.error("Failed to delete", err);
+      setActionError({
+        aliasId: id,
+        message:
+          "Couldn't reach Cloakery. Check your connection and try again.",
+      });
     } finally {
       setDeletingIds((prev) => {
         const { [id]: _, ...rest } = prev;
@@ -948,7 +990,7 @@ export const Dashboard = () => {
                             aria-label={`Confirm delete ${a.alias}`}
                             className={`h-7 px-2.5 rounded-md border border-[#c92a2a]/30 dark:border-[#e55353]/30 bg-[#c92a2a]/10 dark:bg-[#e55353]/15 hover:bg-[#c92a2a]/20 dark:hover:bg-[#e55353]/25 text-[#c92a2a] dark:text-[#e55353] text-xs font-medium transition-colors cursor-pointer ${focusRing}`}
                           >
-                            Confirm
+                            Delete
                           </button>
                         </>
                       ) : (
@@ -958,8 +1000,8 @@ export const Dashboard = () => {
                             onClick={() => startEditing(a)}
                             disabled={editingAliasId === a.id || isSavingDesc}
                             className={`h-7 px-2 rounded-md text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${focusRing}`}
-                            title="Edit description"
-                            aria-label={`Edit description for ${a.alias}`}
+                            title="Edit alias"
+                            aria-label={`Edit alias ${a.alias}`}
                           >
                             Edit
                           </button>
@@ -983,6 +1025,15 @@ export const Dashboard = () => {
                       className="mt-2 pl-12 text-xs text-[#c92a2a] dark:text-[#e55353]"
                     >
                       {copyError.message}
+                    </div>
+                  )}
+
+                  {actionError?.aliasId === a.id && (
+                    <div
+                      role="alert"
+                      className="mt-2 pl-12 text-xs text-[#c92a2a] dark:text-[#e55353]"
+                    >
+                      {actionError.message}
                     </div>
                   )}
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { startRegistration } from "@simplewebauthn/browser";
 import {
   cleanup,
   fireEvent,
@@ -15,8 +16,9 @@ vi.mock("@simplewebauthn/browser", () => ({
   startRegistration: vi.fn(),
 }));
 
+const mockNavigate = vi.fn();
 vi.mock("react-router-dom", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => mockNavigate,
   Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
     <a href={to} {...props}>
       {children}
@@ -26,7 +28,7 @@ vi.mock("react-router-dom", () => ({
 
 vi.mock("../../lib/AuthContext", () => ({
   useAuth: () => ({
-    loadMyDetails: vi.fn(),
+    loadMyDetails: vi.fn().mockResolvedValue(undefined),
   }),
 }));
 
@@ -170,5 +172,71 @@ describe("Register", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: "alex", email: "alex@example.com" }),
     });
+  });
+
+  it("displays plain-language passkey progress states during registration", async () => {
+    let resolveOptions!: (res: Response) => void;
+    let resolveAttestation!: (val: never) => void;
+    let resolveVerify!: (res: Response) => void;
+
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveOptions = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveVerify = resolve;
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(startRegistration).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAttestation = resolve as (val: never) => void;
+        }),
+    );
+
+    render(<Register />);
+
+    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
+    const emailInput = screen.getByLabelText(
+      "Email address",
+    ) as HTMLInputElement;
+    fireEvent.change(usernameInput, { target: { value: "alex" } });
+    fireEvent.change(emailInput, { target: { value: "alex@example.com" } });
+    fireEvent.submit(emailInput.closest("form") as HTMLFormElement);
+
+    expect(screen.getByText("Preparing passkey...")).toBeTruthy();
+
+    resolveOptions(
+      new Response(JSON.stringify({ challenge: "abc" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Confirm with your passkey...")).toBeTruthy();
+    });
+
+    resolveAttestation({ id: "cred-1" } as never);
+    await waitFor(() => {
+      expect(screen.getByText("Creating account...")).toBeTruthy();
+    });
+
+    resolveVerify(
+      new Response(JSON.stringify({ verified: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Account created, redirecting...")).toBeTruthy();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith("/");
   });
 });

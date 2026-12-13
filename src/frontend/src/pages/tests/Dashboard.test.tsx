@@ -330,7 +330,7 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(
       screen.getByText(
-        "Failed to generate a unique alias locally. Please try again.",
+        "Couldn't generate an unused name. Enter a custom alias or try again.",
       ),
     ).toBeTruthy();
 
@@ -339,7 +339,7 @@ describe("Dashboard", () => {
     expect(aliasInput.value).toBe("recovered-slug");
     expect(
       screen.queryByText(
-        "Failed to generate a unique alias locally. Please try again.",
+        "Couldn't generate an unused name. Enter a custom alias or try again.",
       ),
     ).toBeNull();
   });
@@ -381,7 +381,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
 
     const editInput = screen.getByLabelText(
@@ -423,12 +423,12 @@ describe("Dashboard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Edit description for shopping" }),
+        screen.getByRole("button", { name: "Edit alias shopping" }),
       ).toBeTruthy();
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
 
     let editInput = screen.getByLabelText(
@@ -448,7 +448,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     editInput = screen.getByLabelText("Edit description") as HTMLInputElement;
     expect(editInput.value).toBe("Retail sites");
@@ -483,7 +483,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     let editInput = screen.getByLabelText(
       "Edit description",
@@ -496,7 +496,7 @@ describe("Dashboard", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     editInput = screen.getByLabelText("Edit description") as HTMLInputElement;
     fireEvent.change(editInput, { target: { value: "Saved via submit" } });
@@ -524,7 +524,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editInput = screen.getByLabelText(
       "Edit description",
@@ -554,24 +554,24 @@ describe("Dashboard", () => {
       expect(screen.getByText("First desc")).toBeTruthy();
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for first" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit alias first" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Failed to update description")).toBeTruthy();
+      expect(
+        screen.getByText("Couldn't save changes. Please try again."),
+      ).toBeTruthy();
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for second" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit alias second" }));
 
     const editInput = screen.getByLabelText(
       "Edit description",
     ) as HTMLInputElement;
     expect(editInput.value).toBe("Second desc");
-    expect(screen.queryByText("Failed to update description")).toBeNull();
+    expect(
+      screen.queryByText("Couldn't save changes. Please try again."),
+    ).toBeNull();
     expect(screen.getByText("First desc")).toBeTruthy();
   });
 
@@ -590,7 +590,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editInput = screen.getByLabelText(
       "Edit description",
@@ -599,7 +599,9 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Failed to update description")).toBeTruthy();
+      expect(
+        screen.getByText("Couldn't save changes. Please try again."),
+      ).toBeTruthy();
     });
 
     expect(
@@ -622,7 +624,7 @@ describe("Dashboard", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editInput = screen.getByLabelText(
       "Edit description",
@@ -631,7 +633,11 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Network error")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "Couldn't reach Cloakery. Check your connection and try again.",
+        ),
+      ).toBeTruthy();
     });
 
     expect(
@@ -882,7 +888,7 @@ describe("Dashboard", () => {
 
     // Edit description
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     fireEvent.change(screen.getByLabelText("Edit description"), {
       target: { value: "Updated desc" },
@@ -1348,7 +1354,7 @@ describe("Dashboard", () => {
 
     // Inline Edit past date
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     fireEvent.change(screen.getByLabelText("Edit expiration timezone"), {
       target: { value: "UTC" },
@@ -1397,7 +1403,7 @@ describe("Dashboard", () => {
 
     // 1. Set expiration
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     fireEvent.change(screen.getByLabelText("Edit expiration timezone"), {
       target: { value: "UTC" },
@@ -1423,7 +1429,7 @@ describe("Dashboard", () => {
 
     // 2. Clear expiration
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for shopping" }),
+      screen.getByRole("button", { name: "Edit alias shopping" }),
     );
     const editForm = screen
       .getByLabelText("Edit expiration date")
@@ -1516,7 +1522,7 @@ describe("Dashboard", () => {
 
     // Open inline edit on the soon-to-expire alias
     fireEvent.click(
-      screen.getByRole("button", { name: "Edit description for short-lived" }),
+      screen.getByRole("button", { name: "Edit alias short-lived" }),
     );
     expect(screen.getByLabelText("Edit description")).toBeTruthy();
 
@@ -1566,5 +1572,72 @@ describe("Dashboard", () => {
 
     expect(screen.queryByText("tab-expired")).toBeNull();
     expect(screen.getByText("No aliases yet.")).toBeTruthy();
+  });
+
+  it("shows a visible inline error alert when toggling an alias fails and clears it on retry", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse([makeAlias("shopping", "alias-1")]))
+      .mockResolvedValueOnce(
+        jsonResponse({ error: "Alias is unavailable" }, 500),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(
+        jsonResponse([
+          { ...makeAlias("shopping", "alias-1"), is_active: false },
+        ]),
+      );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    const toggle = screen.getByRole("switch", {
+      name: "Toggle shopping",
+    }) as HTMLButtonElement;
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Alias is unavailable",
+      );
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("shows a visible inline error alert when deleting an alias fails", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse([makeAlias("shopping", "alias-1")]))
+      .mockRejectedValueOnce(new Error("Offline"));
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete shopping" }));
+    const confirmDeleteBtn = screen.getByRole("button", {
+      name: "Confirm delete shopping",
+    });
+    expect(confirmDeleteBtn.textContent).toBe("Delete");
+    fireEvent.click(confirmDeleteBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Couldn't reach Cloakery. Check your connection and try again.",
+      );
+    });
+    expect(screen.getByText("shopping")).toBeTruthy();
   });
 });

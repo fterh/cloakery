@@ -22,13 +22,13 @@ export const Login = () => {
     e.preventDefault();
     if (loading) return;
     if (!username) {
-      setFeedback("Please enter your username", true);
+      setFeedback("Enter your username to sign in.", true);
       return;
     }
 
     setLoading(true);
     try {
-      setFeedback("Fetching options...");
+      setFeedback("Preparing passkey...");
 
       // 1. Get options from server
       const respOptions = await fetch("/auth/login/options", {
@@ -51,13 +51,13 @@ export const Login = () => {
       }
 
       const options = await respOptions.json();
-      setFeedback("Options received. Waiting for passkey...");
+      setFeedback("Confirm with your passkey...");
 
       // 2. Start WebAuthn Authentication
       const assertionResponse = await startAuthentication({
         optionsJSON: options,
       });
-      setFeedback("Signature generated. Verifying...");
+      setFeedback("Signing in...");
 
       // 3. Send response back to server
       const respVerify = await fetch("/auth/login/verify", {
@@ -78,7 +78,7 @@ export const Login = () => {
       const message =
         err instanceof Error ? err.message : "An unknown error occurred";
       console.error(err);
-      setFeedback(`Error: ${message}`, true);
+      setFeedback(message, true);
     } finally {
       setLoading(false);
     }
