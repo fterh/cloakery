@@ -312,15 +312,9 @@ export const Dashboard = () => {
 
       {/* Create Alias Composer */}
       <section className={`${cardSurface} p-4 sm:p-5 space-y-3`}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-medium text-[#525252] dark:text-[#a1a1a6]">
-            New alias
-          </h2>
-          <span className="font-mono text-xs text-[#737373] dark:text-[#85858b] truncate max-w-52 sm:max-w-xs">
-            {newAliasName || "alias"}
-            {addressSuffix}
-          </span>
-        </div>
+        <h2 className="text-xs font-medium text-[#525252] dark:text-[#a1a1a6]">
+          New alias
+        </h2>
 
         <form onSubmit={handleCreate} className="space-y-3">
           <div>
