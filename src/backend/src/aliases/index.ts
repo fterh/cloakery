@@ -6,10 +6,11 @@ import { getVerifiedUserId } from "../lib/cookies.js";
 import {
   createAlias,
   deleteAlias,
+  deleteExpiredAliasesByUserId,
   getAliasesByUserId,
   updateAlias,
 } from "../lib/db.js";
-import { isValidAlias } from "../lib/validation.js";
+import { isValidAlias, parseExpiresAt } from "../lib/validation.js";
 
 export { isValidAlias };
 
@@ -38,6 +39,14 @@ const withAuth = (
 // --- Handlers ---
 
 export const get = withAuth(async (userId) => {
+  try {
+    await deleteExpiredAliasesByUserId(userId);
+  } catch (error) {
+    console.error("Failed to lazy-delete expired aliases", {
+      userId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
   const aliases = await getAliasesByUserId(userId);
   return {
     statusCode: 200,
@@ -46,7 +55,7 @@ export const get = withAuth(async (userId) => {
 });
 
 export const post = withAuth(async (userId, event) => {
-  const { alias, description } = JSON.parse(event.body || "{}");
+  const { alias, description, expiresAt } = JSON.parse(event.body || "{}");
 
   if (typeof alias !== "string" || !isValidAlias(alias)) {
     return {
@@ -55,11 +64,41 @@ export const post = withAuth(async (userId, event) => {
     };
   }
 
+  if (expiresAt === undefined) {
+    return {
+      statusCode: 400,
+      body: JSON.stringify({
+        error: "expiresAt is required (use null for no expiration)",
+      }),
+    };
+  }
+
+  const parsedExpiresAt = parseExpiresAt(expiresAt);
+  if (!parsedExpiresAt.ok) {
+    return {
+      statusCode: 400,
+      body: JSON.stringify({ error: parsedExpiresAt.error }),
+    };
+  }
+
+  const expiresAtValue = parsedExpiresAt.value ?? null;
+
   try {
-    const id = await createAlias({ userId, alias, description });
+    await deleteExpiredAliasesByUserId(userId);
+    const id = await createAlias({
+      userId,
+      alias,
+      description,
+      expiresAt: expiresAtValue,
+    });
     return {
       statusCode: 201,
-      body: JSON.stringify({ id, alias, description }),
+      body: JSON.stringify({
+        id,
+        alias,
+        description,
+        expires_at: expiresAtValue ? expiresAtValue.toISOString() : null,
+      }),
     };
   } catch (error: unknown) {
     if (
@@ -84,13 +123,35 @@ export const patch = withAuth(async (userId, event) => {
     };
   }
 
-  const { isActive, description } = JSON.parse(event.body || "{}");
+  const { isActive, description, expiresAt } = JSON.parse(event.body || "{}");
+
+  const parsedExpiresAt = parseExpiresAt(expiresAt);
+  if (!parsedExpiresAt.ok) {
+    return {
+      statusCode: 400,
+      body: JSON.stringify({ error: parsedExpiresAt.error }),
+    };
+  }
+
+  if (
+    isActive === undefined &&
+    description === undefined &&
+    parsedExpiresAt.value === undefined
+  ) {
+    return {
+      statusCode: 400,
+      body: JSON.stringify({ error: "No fields to update" }),
+    };
+  }
 
   const result = await updateAlias({
     aliasId,
     userId,
     isActive,
     description,
+    ...(parsedExpiresAt.value !== undefined && {
+      expiresAt: parsedExpiresAt.value,
+    }),
   });
 
   if ((result[0]?.numUpdatedRows ?? 0n) === 0n) {
