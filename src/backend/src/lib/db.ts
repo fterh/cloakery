@@ -25,6 +25,7 @@ interface AliasTable {
   is_active: boolean;
   emails_forwarded: Generated<number>;
   spam_blocked: Generated<number>;
+  expires_at: Date | null;
   created_at: Date;
 }
 
@@ -195,6 +196,7 @@ export const createAlias = async (params: {
       alias: params.alias,
       description: params.description ?? null,
       is_active: true,
+      expires_at: null,
       created_at: new Date(),
     })
     .execute();
@@ -240,6 +242,7 @@ export interface InboundAliasTarget {
   realEmail: string;
   alias: string;
   isActive: boolean;
+  expiresAt?: Date | null;
 }
 
 export const getInboundAliasTarget = async (
@@ -256,6 +259,7 @@ export const getInboundAliasTarget = async (
       "users.email as realEmail",
       "aliases.alias as alias",
       "aliases.is_active as isActive",
+      "aliases.expires_at as expiresAt",
     ])
     .where("users.username", "=", username)
     .where("aliases.alias", "=", alias)
