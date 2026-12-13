@@ -242,8 +242,8 @@ export const GlyphHeroCanvas = ({ className = "" }: GlyphHeroCanvasProps) => {
               ? 0.94
               : Math.min(0.94, Math.max(0.22, ink * 0.94));
             color = isEmeraldTint
-              ? `rgba(22, 101, 52, ${alpha.toFixed(2)})`
-              : `rgba(31, 27, 22, ${alpha.toFixed(2)})`;
+              ? `rgba(21, 115, 71, ${alpha.toFixed(2)})`
+              : `rgba(20, 26, 22, ${alpha.toFixed(2)})`;
           } else {
             const effectiveLight = isBoundary
               ? Math.max(light, 0.9)

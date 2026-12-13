@@ -84,12 +84,12 @@ export const Login = () => {
 
   return (
     <div className="w-full max-w-sm mx-auto py-8">
-      <div className="w-full p-6 rounded-2xl border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] space-y-5 text-left">
+      <div className="w-full p-6 rounded-2xl border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] shadow-[0_1px_2px_rgba(20,26,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] space-y-5 text-left">
         <div className="space-y-1">
-          <h2 className="text-xl font-medium tracking-tight text-[#171717] dark:text-[#ededed]">
+          <h2 className="text-xl font-medium tracking-tight text-[#141a16] dark:text-[#eaefe9]">
             Sign in
           </h2>
-          <p className="text-xs text-[#737373] dark:text-[#85858b]">
+          <p className="text-xs text-[#556058] dark:text-[#8b968e]">
             Use your passkey to continue
           </p>
         </div>
@@ -98,7 +98,7 @@ export const Login = () => {
           <div className="space-y-2">
             <label
               htmlFor="username"
-              className="block text-xs font-medium text-[#525252] dark:text-[#a1a1a6]"
+              className="block text-xs font-medium text-[#39443d] dark:text-[#b9c4bc]"
             >
               Username
             </label>
@@ -109,14 +109,14 @@ export const Login = () => {
               onChange={(e) => setUsername(e.target.value)}
               disabled={loading}
               placeholder="Your username"
-              className="w-full h-10 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors"
+              className="w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors"
             />
           </div>
           <button
             type="button"
             onClick={handleLogin}
             disabled={loading}
-            className="w-full h-10 rounded-lg bg-[#171717] hover:bg-[#171717]/90 dark:bg-[#ededed] dark:hover:bg-[#ededed]/90 text-white dark:text-[#141415] text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40 cursor-pointer"
+            className="w-full h-10 rounded-lg bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 text-[#fafbf9] dark:text-[#111513] text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 cursor-pointer"
           >
             {loading ? (
               <Spinner size={16} />
@@ -146,19 +146,19 @@ export const Login = () => {
           <div
             className={`p-3 rounded-lg border text-xs break-words ${
               status.isError
-                ? "border-[#dc2626]/20 dark:border-[#e5484d]/20 bg-[#dc2626]/10 dark:bg-[#e5484d]/10 text-[#dc2626] dark:text-[#e5484d]"
-                : "border-[#16a34a]/20 dark:border-[#4cc38a]/20 bg-[#16a34a]/10 dark:bg-[#4cc38a]/10 text-[#16a34a] dark:text-[#4cc38a]"
+                ? "border-[#c92a2a]/25 dark:border-[#e55353]/25 bg-[#c92a2a]/10 dark:bg-[#e55353]/12 text-[#c92a2a] dark:text-[#e55353]"
+                : "border-[#157347]/25 dark:border-[#4cc38a]/25 bg-[#157347]/10 dark:bg-[#4cc38a]/12 text-[#157347] dark:text-[#4cc38a]"
             }`}
           >
             {status.msg}
           </div>
         )}
 
-        <p className="text-xs text-[#737373] dark:text-[#85858b] text-center pt-1">
+        <p className="text-xs text-[#556058] dark:text-[#8b968e] text-center pt-1">
           No account yet?{" "}
           <Link
             to="/register"
-            className="text-[#171717] dark:text-[#ededed] hover:underline font-medium rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40"
+            className="text-[#141a16] dark:text-[#eaefe9] hover:underline font-medium rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40"
           >
             Create account
           </Link>

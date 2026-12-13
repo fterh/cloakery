@@ -27,7 +27,7 @@ import {
 type Alias = CachedAlias;
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d]/40 dark:focus-visible:ring-[#4cc38a]/40";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40";
 
 interface ExpirationFieldsProps {
   idPrefix: string;
@@ -67,7 +67,7 @@ const ExpirationFields = ({
       <div className="flex items-center gap-1.5">
         <label
           htmlFor={inputId}
-          className="text-xs text-[#737373] dark:text-[#85858b]"
+          className="text-xs text-[#556058] dark:text-[#8b968e]"
         >
           Expiration date (optional)
         </label>
@@ -77,7 +77,7 @@ const ExpirationFields = ({
             aria-label={EXPIRATION_TOOLTIP_TEXT}
             aria-describedby={tooltipId}
             title={EXPIRATION_TOOLTIP_TEXT}
-            className={`inline-flex items-center justify-center rounded text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] transition-colors cursor-help ${FOCUS_RING}`}
+            className={`inline-flex items-center justify-center rounded text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] transition-colors cursor-help ${FOCUS_RING}`}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -99,7 +99,7 @@ const ExpirationFields = ({
           <span
             id={tooltipId}
             role="tooltip"
-            className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-20 w-60 rounded-lg border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#171717] dark:bg-[#232325] px-2.5 py-2 text-xs leading-snug text-white dark:text-[#ededed] shadow-sm"
+            className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-20 w-60 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#141a16] dark:bg-[#202723] px-2.5 py-2 text-xs leading-snug text-[#fafbf9] dark:text-[#eaefe9] shadow-sm"
           >
             {EXPIRATION_TOOLTIP_TEXT}
           </span>
@@ -116,14 +116,14 @@ const ExpirationFields = ({
             value={dateValue}
             onChange={(e) => onDateChange(e.target.value)}
             disabled={disabled}
-            className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] font-mono text-xs text-[#171717] dark:text-[#ededed] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+            className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] font-mono text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
           />
           {dateValue && (
             <button
               type="button"
               onClick={onClear}
               disabled={disabled}
-              className={`h-9 px-2.5 rounded-lg border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] disabled:opacity-50 text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors shrink-0 cursor-pointer ${FOCUS_RING}`}
+              className={`h-9 px-2.5 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] disabled:opacity-50 text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors shrink-0 cursor-pointer ${FOCUS_RING}`}
             >
               Clear
             </button>
@@ -134,7 +134,7 @@ const ExpirationFields = ({
           value={timeZone}
           onChange={(e) => onTimeZoneChange(e.target.value)}
           disabled={disabled}
-          className={`w-full sm:w-56 h-9 px-2.5 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-xs text-[#171717] dark:text-[#ededed] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+          className={`w-full sm:w-56 h-9 px-2.5 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
         >
           {timeZoneOptions.map((tz) => (
             <option key={tz.value} value={tz.value}>
@@ -145,12 +145,12 @@ const ExpirationFields = ({
       </div>
 
       {validationError ? (
-        <p className="text-xs text-[#dc2626] dark:text-[#e5484d]">
+        <p className="text-xs text-[#c92a2a] dark:text-[#e55353]">
           {validationError}
         </p>
       ) : (
         previewIso && (
-          <p className="text-xs font-mono text-[#737373] dark:text-[#85858b]">
+          <p className="text-xs font-mono text-[#556058] dark:text-[#8b968e]">
             Expires {formatExpirationForDisplay(previewIso)}
           </p>
         )
@@ -541,15 +541,15 @@ export const Dashboard = () => {
   const addressSuffix = `@${user?.username}.${emailDomain}`;
   const focusRing = FOCUS_RING;
   const cardSurface =
-    "rounded-2xl border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]";
+    "rounded-2xl border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] shadow-[0_1px_2px_rgba(20,26,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]";
 
   return (
     <div className="w-full text-left py-6 sm:py-10 space-y-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717] dark:text-[#ededed]">
+        <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#141a16] dark:text-[#eaefe9]">
           Aliases
         </h1>
-        <p className="text-xs font-mono text-[#737373] dark:text-[#85858b]">
+        <p className="text-xs font-mono text-[#556058] dark:text-[#8b968e]">
           {user?.email
             ? `Forwarding to ${user.email}`
             : "Manage your cloaked email addresses"}
@@ -559,29 +559,29 @@ export const Dashboard = () => {
       {/* Compact 3-Column Metrics Strip */}
       <section
         aria-label="Statistics"
-        className={`${cardSurface} grid grid-cols-3 divide-x divide-[#171717]/[0.07] dark:divide-[#ededed]/[0.07]`}
+        className={`${cardSurface} grid grid-cols-3 divide-x divide-[#141a16]/[0.08] dark:divide-[#eaefe9]/[0.08]`}
       >
         <div className="p-4 sm:p-5">
-          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
+          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#141a16] dark:text-[#eaefe9]">
             {activeCount}
           </div>
-          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
+          <div className="text-xs text-[#556058] dark:text-[#8b968e] mt-2">
             Active Aliases
           </div>
         </div>
         <div className="p-4 sm:p-5">
-          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
+          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#141a16] dark:text-[#eaefe9]">
             {forwardedCount}
           </div>
-          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
+          <div className="text-xs text-[#556058] dark:text-[#8b968e] mt-2">
             Emails Forwarded
           </div>
         </div>
         <div className="p-4 sm:p-5">
-          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#171717] dark:text-[#ededed]">
+          <div className="text-2xl sm:text-3xl font-medium tabular-nums leading-none text-[#141a16] dark:text-[#eaefe9]">
             {blockedCount}
           </div>
-          <div className="text-xs text-[#737373] dark:text-[#85858b] mt-2">
+          <div className="text-xs text-[#556058] dark:text-[#8b968e] mt-2">
             Spam Blocked
           </div>
         </div>
@@ -589,7 +589,7 @@ export const Dashboard = () => {
 
       {/* Create Alias Composer */}
       <section className={`${cardSurface} p-4 sm:p-5 space-y-3`}>
-        <h2 className="text-xs font-medium text-[#525252] dark:text-[#a1a1a6]">
+        <h2 className="text-xs font-medium text-[#39443d] dark:text-[#b9c4bc]">
           New alias
         </h2>
 
@@ -599,10 +599,10 @@ export const Dashboard = () => {
               <input
                 type="text"
                 placeholder="Alias name"
-                className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border font-mono text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing} ${
+                className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border font-mono text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${focusRing} ${
                   isConflict
                     ? "border-red-500"
-                    : "border-zinc-300 dark:border-[#ededed]/[0.08]"
+                    : "border-zinc-300 dark:border-[#eaefe9]/[0.11]"
                 }`}
                 value={newAliasName}
                 onChange={(e) => {
@@ -618,7 +618,7 @@ export const Dashboard = () => {
                 disabled={isCreating}
                 aria-label="Regenerate"
                 title="Regenerate alias"
-                className={`h-9 px-3 rounded-lg border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#525252] dark:text-[#a1a1a6] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
+                className={`h-9 px-3 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -641,7 +641,7 @@ export const Dashboard = () => {
               </button>
             </div>
             {isConflict && (
-              <p className="mt-2 text-xs text-[#dc2626] dark:text-[#e5484d]">
+              <p className="mt-2 text-xs text-[#c92a2a] dark:text-[#e55353]">
                 This alias is already taken.
               </p>
             )}
@@ -651,7 +651,7 @@ export const Dashboard = () => {
             <input
               type="text"
               placeholder="Description (optional)"
-              className={`w-full sm:flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 transition-colors ${focusRing}`}
+              className={`w-full sm:flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${focusRing}`}
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
               disabled={isCreating}
@@ -661,8 +661,8 @@ export const Dashboard = () => {
               disabled={isConflict || isCreating || newExpiryError !== null}
               className={`w-full sm:w-auto sm:px-5 h-9 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${focusRing} ${
                 isConflict || isCreating || newExpiryError !== null
-                  ? "bg-[#171717]/10 text-[#737373] dark:bg-[#ededed]/10 dark:text-[#85858b] cursor-not-allowed"
-                  : "bg-[#171717] text-white hover:bg-[#171717]/90 dark:bg-[#ededed] dark:text-[#141415] dark:hover:bg-[#ededed]/90 active:scale-[0.98] cursor-pointer"
+                  ? "bg-[#141a16]/10 text-[#556058] dark:bg-[#eaefe9]/10 dark:text-[#8b968e] cursor-not-allowed"
+                  : "bg-[#141a16] text-[#fafbf9] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:text-[#111513] dark:hover:bg-[#eaefe9]/90 active:scale-[0.98] cursor-pointer"
               }`}
             >
               {isCreating ? (
@@ -682,7 +682,7 @@ export const Dashboard = () => {
               aria-expanded={showAdvanced}
               aria-controls="new-alias-advanced"
               onClick={() => setShowAdvanced((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] rounded transition-colors cursor-pointer ${focusRing}`}
+              className={`inline-flex items-center gap-1.5 text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] rounded transition-colors cursor-pointer ${focusRing}`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -703,7 +703,7 @@ export const Dashboard = () => {
               </svg>
               <span>Advanced</span>
               {!showAdvanced && newExpiresDate && (
-                <span className="font-mono text-[#525252] dark:text-[#a1a1a6]">
+                <span className="font-mono text-[#39443d] dark:text-[#b9c4bc]">
                   · Expires {newExpiresDate}
                 </span>
               )}
@@ -712,7 +712,7 @@ export const Dashboard = () => {
             {showAdvanced && (
               <div
                 id="new-alias-advanced"
-                className="pt-1 border-l-2 border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] pl-3"
+                className="pt-1 border-l-2 border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] pl-3"
               >
                 <ExpirationFields
                   idPrefix="new"
@@ -741,13 +741,13 @@ export const Dashboard = () => {
             )}
           </div>
           {error && (
-            <div className="text-[#dc2626] dark:text-[#e5484d] text-xs">
+            <div className="text-[#c92a2a] dark:text-[#e55353] text-xs">
               {error}
             </div>
           )}
         </form>
 
-        <p className="pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-start gap-2 text-xs leading-relaxed text-[#737373] dark:text-[#85858b]">
+        <p className="pt-3 border-t border-[#141a16]/[0.08] dark:border-[#eaefe9]/[0.08] flex items-start gap-2 text-xs leading-relaxed text-[#556058] dark:text-[#8b968e]">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="16"
@@ -767,7 +767,7 @@ export const Dashboard = () => {
           </svg>
           <span>
             Add{" "}
-            <code className="font-mono text-[#171717] dark:text-[#ededed] bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded">
+            <code className="font-mono text-[#141a16] dark:text-[#eaefe9] bg-[#e7ebe6] dark:bg-[#202723] px-1.5 py-0.5 rounded">
               *.{emailDomain}
             </code>{" "}
             to your safe sender list to ensure forwarded emails are delivered
@@ -779,13 +779,13 @@ export const Dashboard = () => {
       {/* Alias List */}
       <section className="space-y-3">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 text-[#737373] dark:text-[#85858b] py-8 text-sm">
+          <div className="flex items-center justify-center gap-2 text-[#556058] dark:text-[#8b968e] py-8 text-sm">
             <Spinner size={16} />
             <span>Loading...</span>
           </div>
         ) : visibleAliases.length === 0 ? (
           <div
-            className={`${cardSurface} text-[#737373] dark:text-[#85858b] text-center py-10 text-sm`}
+            className={`${cardSurface} text-[#556058] dark:text-[#8b968e] text-center py-10 text-sm`}
           >
             No aliases yet.
           </div>
@@ -810,8 +810,8 @@ export const Dashboard = () => {
                     <span
                       className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${
                         a.is_active
-                          ? "bg-[#16a34a] dark:bg-[#4cc38a]"
-                          : "bg-[#737373] dark:bg-[#85858b]"
+                          ? "bg-[#157347] dark:bg-[#4cc38a]"
+                          : "bg-[#556058] dark:bg-[#8b968e]"
                       }`}
                       aria-hidden="true"
                     />
@@ -819,13 +819,13 @@ export const Dashboard = () => {
                       <div
                         className={`font-mono text-sm font-medium leading-5 break-all ${
                           a.is_active
-                            ? "text-[#171717] dark:text-[#ededed]"
-                            : "text-[#525252] dark:text-[#a1a1a6]"
+                            ? "text-[#141a16] dark:text-[#eaefe9]"
+                            : "text-[#39443d] dark:text-[#b9c4bc]"
                         }`}
                       >
                         {a.alias}
                       </div>
-                      <div className="font-mono text-xs text-[#737373] dark:text-[#85858b] leading-4 break-all mt-1">
+                      <div className="font-mono text-xs text-[#556058] dark:text-[#8b968e] leading-4 break-all mt-1">
                         {addressSuffix}
                       </div>
                     </div>
@@ -837,8 +837,8 @@ export const Dashboard = () => {
                     title="Copy email address"
                     className={`shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer ${focusRing} ${
                       isCopied
-                        ? "h-8 px-3 bg-[#16a34a]/10 dark:bg-[#4cc38a]/15 border-[#16a34a]/30 dark:border-[#4cc38a]/30 text-[#16a34a] dark:text-[#4cc38a]"
-                        : "h-8 w-8 border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-[#f4f4f5] dark:bg-[#232325] hover:bg-[#171717]/[0.08] dark:hover:bg-[#ededed]/[0.1] text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed]"
+                        ? "h-8 px-3 bg-[#157347]/10 dark:bg-[#4cc38a]/15 border-[#157347]/30 dark:border-[#4cc38a]/30 text-[#157347] dark:text-[#4cc38a]"
+                        : "h-8 w-8 border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9]"
                     }`}
                   >
                     {isCopied ? (
@@ -889,7 +889,7 @@ export const Dashboard = () => {
                 {copyError?.aliasId === a.id && (
                   <div
                     role="alert"
-                    className="mt-2 text-xs text-[#dc2626] dark:text-[#e5484d]"
+                    className="mt-2 text-xs text-[#c92a2a] dark:text-[#e55353]"
                   >
                     {copyError.message}
                   </div>
@@ -914,7 +914,7 @@ export const Dashboard = () => {
                         if (e.key === "Escape") cancelEditing();
                       }}
                       disabled={isSavingDesc}
-                      className={`w-full h-9 px-3 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-sm text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] disabled:opacity-50 ${focusRing}`}
+                      className={`w-full h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 ${focusRing}`}
                     />
                     <ExpirationFields
                       idPrefix={`edit-${a.id}`}
@@ -943,7 +943,7 @@ export const Dashboard = () => {
                       previewIso={editingExpiryPreviewIso}
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-[#dc2626] dark:text-[#e5484d] text-xs">
+                      <div className="text-[#c92a2a] dark:text-[#e55353] text-xs">
                         {editError}
                       </div>
                       <div className="flex items-center justify-end gap-2 shrink-0">
@@ -951,14 +951,14 @@ export const Dashboard = () => {
                           type="button"
                           onClick={cancelEditing}
                           disabled={isSavingDesc}
-                          className={`h-8 px-3 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-50 text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors cursor-pointer ${focusRing}`}
+                          className={`h-8 px-3 rounded-md border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-50 text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors cursor-pointer ${focusRing}`}
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={isSavingDesc || editingExpiryError !== null}
-                          className={`h-8 px-3 rounded-md bg-[#171717] hover:bg-[#171717]/90 dark:bg-[#ededed] dark:hover:bg-[#ededed]/90 disabled:opacity-50 text-xs font-medium text-white dark:text-[#141415] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${focusRing}`}
+                          className={`h-8 px-3 rounded-md bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 disabled:opacity-50 text-xs font-medium text-[#fafbf9] dark:text-[#111513] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${focusRing}`}
                         >
                           {isSavingDesc ? (
                             <>
@@ -974,14 +974,14 @@ export const Dashboard = () => {
                   </form>
                 ) : (
                   a.description && (
-                    <div className="mt-2 pl-3.5 text-sm text-[#525252] dark:text-[#a1a1a6] break-words leading-relaxed">
+                    <div className="mt-2 pl-3.5 text-sm text-[#39443d] dark:text-[#b9c4bc] break-words leading-relaxed">
                       {a.description}
                     </div>
                   )
                 )}
 
                 {/* Per-Alias Stats */}
-                <div className="mt-2 pl-3.5 font-mono text-xs tabular-nums text-[#737373] dark:text-[#85858b] flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <div className="mt-2 pl-3.5 font-mono text-xs tabular-nums text-[#556058] dark:text-[#8b968e] flex flex-wrap items-center gap-x-1.5 gap-y-1">
                   <span>
                     {a.emails_forwarded ?? 0} forwarded · {a.spam_blocked ?? 0}{" "}
                     blocked
@@ -997,7 +997,7 @@ export const Dashboard = () => {
                 </div>
 
                 {/* Bottom Action Bar */}
-                <div className="mt-3 pt-3 border-t border-[#171717]/[0.07] dark:border-[#ededed]/[0.07] flex items-center justify-between gap-3">
+                <div className="mt-3 pt-3 border-t border-[#141a16]/[0.08] dark:border-[#eaefe9]/[0.08] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -1008,8 +1008,8 @@ export const Dashboard = () => {
                       onClick={() => handleToggle(a.id, a.is_active)}
                       className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${focusRing} ${
                         a.is_active
-                          ? "bg-[#16a34a] dark:bg-[#4cc38a]"
-                          : "bg-[#171717]/20 dark:bg-[#ededed]/20"
+                          ? "bg-[#157347] dark:bg-[#4cc38a]"
+                          : "bg-[#141a16]/20 dark:bg-[#eaefe9]/20"
                       }`}
                     >
                       <span
@@ -1019,7 +1019,7 @@ export const Dashboard = () => {
                       />
                     </button>
                     {isToggling ? (
-                      <span className="inline-flex items-center gap-2 text-xs text-[#737373] dark:text-[#85858b]">
+                      <span className="inline-flex items-center gap-2 text-xs text-[#556058] dark:text-[#8b968e]">
                         <Spinner size={16} />
                         <span>Updating...</span>
                       </span>
@@ -1027,8 +1027,8 @@ export const Dashboard = () => {
                       <span
                         className={`text-xs font-medium ${
                           a.is_active
-                            ? "text-[#16a34a] dark:text-[#4cc38a]"
-                            : "text-[#737373] dark:text-[#85858b]"
+                            ? "text-[#157347] dark:text-[#4cc38a]"
+                            : "text-[#556058] dark:text-[#8b968e]"
                         }`}
                       >
                         {a.is_active ? "Active" : "Paused"}
@@ -1042,14 +1042,14 @@ export const Dashboard = () => {
                         <button
                           type="button"
                           disabled
-                          className="h-7 px-2.5 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] text-xs font-medium text-[#737373] dark:text-[#85858b] opacity-50 cursor-not-allowed"
+                          className="h-7 px-2.5 rounded-md border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-xs font-medium text-[#556058] dark:text-[#8b968e] opacity-50 cursor-not-allowed"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           disabled
-                          className="h-7 px-2.5 rounded-md border border-[#dc2626]/30 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-[#dc2626] dark:text-[#e5484d] text-xs font-medium inline-flex items-center gap-2 opacity-75 cursor-not-allowed"
+                          className="h-7 px-2.5 rounded-md border border-[#c92a2a]/30 dark:border-[#e55353]/30 bg-[#c92a2a]/10 dark:bg-[#e55353]/15 text-[#c92a2a] dark:text-[#e55353] text-xs font-medium inline-flex items-center gap-2 opacity-75 cursor-not-allowed"
                         >
                           <Spinner size={16} />
                           <span>Deleting...</span>
@@ -1060,7 +1060,7 @@ export const Dashboard = () => {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className={`h-7 px-2.5 rounded-md border border-[#171717]/[0.08] dark:border-[#ededed]/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] text-xs font-medium text-[#525252] dark:text-[#a1a1a6] transition-colors cursor-pointer ${focusRing}`}
+                          className={`h-7 px-2.5 rounded-md border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors cursor-pointer ${focusRing}`}
                         >
                           Cancel
                         </button>
@@ -1068,7 +1068,7 @@ export const Dashboard = () => {
                           type="button"
                           onClick={() => void handleDelete(a.id)}
                           aria-label={`Confirm delete ${a.alias}`}
-                          className={`h-7 px-2.5 rounded-md border border-[#dc2626]/30 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 hover:bg-[#dc2626]/20 dark:hover:bg-[#e5484d]/25 text-[#dc2626] dark:text-[#e5484d] text-xs font-medium transition-colors cursor-pointer ${focusRing}`}
+                          className={`h-7 px-2.5 rounded-md border border-[#c92a2a]/30 dark:border-[#e55353]/30 bg-[#c92a2a]/10 dark:bg-[#e55353]/15 hover:bg-[#c92a2a]/20 dark:hover:bg-[#e55353]/25 text-[#c92a2a] dark:text-[#e55353] text-xs font-medium transition-colors cursor-pointer ${focusRing}`}
                         >
                           Confirm
                         </button>
@@ -1079,7 +1079,7 @@ export const Dashboard = () => {
                           type="button"
                           onClick={() => startEditing(a)}
                           disabled={editingAliasId === a.id || isSavingDesc}
-                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${focusRing}`}
+                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#141a16] dark:hover:text-[#eaefe9] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${focusRing}`}
                           title="Edit description"
                           aria-label={`Edit description for ${a.alias}`}
                         >
@@ -1088,7 +1088,7 @@ export const Dashboard = () => {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(a.id)}
-                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] hover:bg-[#dc2626]/10 dark:hover:bg-[#e5484d]/15 transition-colors cursor-pointer ${focusRing}`}
+                          className={`h-7 px-2.5 rounded-md text-xs font-medium text-[#556058] dark:text-[#8b968e] hover:text-[#c92a2a] dark:hover:text-[#e55353] hover:bg-[#c92a2a]/10 dark:hover:bg-[#e55353]/15 transition-colors cursor-pointer ${focusRing}`}
                           title="Delete alias"
                           aria-label={`Delete ${a.alias}`}
                         >

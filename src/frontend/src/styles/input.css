@@ -17,11 +17,11 @@ html.dark {
 }
 
 body {
-  background-color: #fafafa;
-  color: #171717;
+  background-color: #f1f3f0;
+  color: #141a16;
 }
 
 .dark body {
-  background-color: #141415;
-  color: #ededed;
+  background-color: #111513;
+  color: #eaefe9;
 }
