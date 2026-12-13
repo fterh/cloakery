@@ -6,7 +6,7 @@ const CHARS = "·:+@@";
 const CELL_LOGICAL = 8;
 const FPS = 8;
 const MONO_FONT =
-  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
+  '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
 const EXTERIOR_THRESHOLD = 0.28;
 
 interface GlyphCell {

@@ -148,7 +148,7 @@ export const Layout = ({ children }: LayoutProps) => {
                 <div className="h-8 w-20 bg-[#141a16]/[0.06] dark:bg-[#eaefe9]/[0.06] rounded-lg" />
               ) : user ? (
                 <>
-                  <span className="text-xs font-mono text-[#556058] dark:text-[#8b968e] truncate max-w-32 sm:max-w-48">
+                  <span className="text-xs font-medium text-[#556058] dark:text-[#8b968e] truncate max-w-32 sm:max-w-48">
                     {user.username}
                   </span>
                   <button

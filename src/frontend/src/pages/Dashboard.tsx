@@ -116,7 +116,7 @@ const ExpirationFields = ({
             value={dateValue}
             onChange={(e) => onDateChange(e.target.value)}
             disabled={disabled}
-            className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] font-mono text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+            className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] tabular-nums text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
           />
           {dateValue && (
             <button
@@ -150,7 +150,7 @@ const ExpirationFields = ({
         </p>
       ) : (
         previewIso && (
-          <p className="text-xs font-mono text-[#556058] dark:text-[#8b968e]">
+          <p className="text-xs tabular-nums text-[#556058] dark:text-[#8b968e]">
             Expires {formatExpirationForDisplay(previewIso)}
           </p>
         )
@@ -549,10 +549,17 @@ export const Dashboard = () => {
         <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#141a16] dark:text-[#eaefe9]">
           Aliases
         </h1>
-        <p className="text-xs font-mono text-[#556058] dark:text-[#8b968e]">
-          {user?.email
-            ? `Forwarding to ${user.email}`
-            : "Manage your cloaked email addresses"}
+        <p className="text-xs text-[#556058] dark:text-[#8b968e]">
+          {user?.email ? (
+            <>
+              Forwarding to{" "}
+              <span className="font-mono text-[#39443d] dark:text-[#b9c4bc]">
+                {user.email}
+              </span>
+            </>
+          ) : (
+            "Manage your cloaked email addresses"
+          )}
         </p>
       </div>
 
@@ -703,8 +710,8 @@ export const Dashboard = () => {
               </svg>
               <span>Advanced</span>
               {!showAdvanced && newExpiresDate && (
-                <span className="font-mono text-[#39443d] dark:text-[#b9c4bc]">
-                  · Expires {newExpiresDate}
+                <span className="tabular-nums text-[#39443d] dark:text-[#b9c4bc] pl-1">
+                  Expires {newExpiresDate}
                 </span>
               )}
             </button>
@@ -981,18 +988,13 @@ export const Dashboard = () => {
                 )}
 
                 {/* Per-Alias Stats */}
-                <div className="mt-2 pl-3.5 font-mono text-xs tabular-nums text-[#556058] dark:text-[#8b968e] flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <span>
-                    {a.emails_forwarded ?? 0} forwarded · {a.spam_blocked ?? 0}{" "}
-                    blocked
-                  </span>
+                <div className="mt-2 pl-3.5 text-xs tabular-nums text-[#556058] dark:text-[#8b968e] flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{a.emails_forwarded ?? 0} forwarded</span>
+                  <span>{a.spam_blocked ?? 0} blocked</span>
                   {a.expires_at && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span title={`UTC: ${a.expires_at}`}>
-                        Expires {formatExpirationForDisplay(a.expires_at)}
-                      </span>
-                    </>
+                    <span title={`UTC: ${a.expires_at}`}>
+                      Expires {formatExpirationForDisplay(a.expires_at)}
+                    </span>
                   )}
                 </div>
 
