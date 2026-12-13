@@ -8,8 +8,8 @@ import { isValidEmail, isValidUsername } from "../lib/validation";
 export const Register = () => {
   const { loadMyDetails: refresh } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState("testuser");
-  const [email, setEmail] = useState("test@example.com");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [status, setStatus] = useState<{
     msg: string;
     isError: boolean;
@@ -25,7 +25,9 @@ export const Register = () => {
     setStatus({ msg, isError });
   };
 
-  const handleRegister = async () => {
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!usernameValid || !emailValid || loading) return;
     setLoading(true);
     try {
       setFeedback("Fetching options...");
@@ -96,7 +98,7 @@ export const Register = () => {
           </p>
         </div>
 
-        <div className="space-y-4">
+        <form onSubmit={handleRegister} className="space-y-4">
           <div className="space-y-2">
             <label
               htmlFor="username"
@@ -110,12 +112,26 @@ export const Register = () => {
               value={username}
               onChange={(e) => setUsername(e.target.value.toLowerCase())}
               disabled={loading}
-              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${
+              placeholder="alex"
+              aria-invalid={showUsernameError}
+              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${
                 showUsernameError
                   ? "border-red-500"
-                  : "border-zinc-300 dark:border-[#eaefe9]/[0.11]"
+                  : "border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11]"
               }`}
             />
+            <p className="text-xs text-[#556058] dark:text-[#8b968e]">
+              Aliases look like{" "}
+              <span
+                className={`font-mono break-all ${
+                  username
+                    ? "text-[#141a16] dark:text-[#eaefe9]"
+                    : "text-[#556058] dark:text-[#8b968e]"
+                }`}
+              >
+                {`your-alias@${username || "username"}.cloakery.io`}
+              </span>
+            </p>
             {showUsernameError && (
               <p className="mt-1.5 text-xs text-[#c92a2a] dark:text-[#e55353]">
                 Use 1–50 lowercase letters, numbers, and hyphens only (no
@@ -128,7 +144,7 @@ export const Register = () => {
               htmlFor="email"
               className="block text-xs font-medium text-[#39443d] dark:text-[#b9c4bc]"
             >
-              Email Address
+              Email address
             </label>
             <input
               id="email"
@@ -136,10 +152,12 @@ export const Register = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
-              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${
+              placeholder="you@example.com"
+              aria-invalid={showEmailError}
+              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${
                 showEmailError
                   ? "border-red-500"
-                  : "border-zinc-300 dark:border-[#eaefe9]/[0.11]"
+                  : "border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11]"
               }`}
             />
             {showEmailError && (
@@ -149,8 +167,7 @@ export const Register = () => {
             )}
           </div>
           <button
-            type="button"
-            onClick={handleRegister}
+            type="submit"
             disabled={!usernameValid || !emailValid || loading}
             className="w-full h-10 rounded-lg bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 text-[#fafbf9] dark:text-[#111513] text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 cursor-pointer"
           >
@@ -174,9 +191,11 @@ export const Register = () => {
                 <path d="m15.5 7.5 3 3L22 7l-3-3" />
               </svg>
             )}
-            <span>{loading ? "Processing..." : "Register with Passkey"}</span>
+            <span>
+              {loading ? "Processing..." : "Create account with passkey"}
+            </span>
           </button>
-        </div>
+        </form>
 
         {status && (
           <div
@@ -191,7 +210,7 @@ export const Register = () => {
         )}
 
         <p className="text-xs text-[#556058] dark:text-[#8b968e] text-center pt-1">
-          Already registered?{" "}
+          Already have an account?{" "}
           <Link
             to="/login"
             className="text-[#141a16] dark:text-[#eaefe9] hover:underline font-medium rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40"

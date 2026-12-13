@@ -18,7 +18,9 @@ export const Login = () => {
     setStatus({ msg, isError });
   };
 
-  const handleLogin = async () => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
     if (!username) {
       setFeedback("Please enter your username", true);
       return;
@@ -94,7 +96,7 @@ export const Login = () => {
           </p>
         </div>
 
-        <div className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-2">
             <label
               htmlFor="username"
@@ -113,8 +115,7 @@ export const Login = () => {
             />
           </div>
           <button
-            type="button"
-            onClick={handleLogin}
+            type="submit"
             disabled={loading}
             className="w-full h-10 rounded-lg bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 text-[#fafbf9] dark:text-[#111513] text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 cursor-pointer"
           >
@@ -138,9 +139,9 @@ export const Login = () => {
                 <path d="m15.5 7.5 3 3L22 7l-3-3" />
               </svg>
             )}
-            <span>{loading ? "Processing..." : "Sign in with Passkey"}</span>
+            <span>{loading ? "Processing..." : "Sign in with passkey"}</span>
           </button>
-        </div>
+        </form>
 
         {status && (
           <div
