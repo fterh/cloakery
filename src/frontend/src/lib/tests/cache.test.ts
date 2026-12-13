@@ -113,4 +113,51 @@ describe("frontend localStorage cache helper", () => {
     expect(getCachedAliases()).toBeNull();
     expect(() => clearCache()).not.toThrow();
   });
+
+  it("supports optional expires_at as ISO string, null, or omitted, and rejects invalid expires_at", () => {
+    const aliases: CachedAlias[] = [
+      {
+        id: "alias-exp",
+        alias: "promo",
+        description: null,
+        is_active: true,
+        expires_at: "2026-12-20T23:59:00.000Z",
+        created_at: "2026-06-01T00:00:00.000Z",
+      },
+      {
+        id: "alias-null",
+        alias: "perm",
+        description: null,
+        is_active: true,
+        expires_at: null,
+        created_at: "2026-06-01T00:00:00.000Z",
+      },
+      {
+        id: "alias-omitted",
+        alias: "legacy",
+        description: null,
+        is_active: true,
+        created_at: "2026-06-01T00:00:00.000Z",
+      },
+    ];
+
+    setCachedAliases(aliases);
+    expect(getCachedAliases()).toEqual(aliases);
+
+    localStorage.setItem(
+      ALIASES_CACHE_KEY,
+      JSON.stringify([
+        {
+          id: "alias-bad",
+          alias: "bad",
+          description: null,
+          is_active: true,
+          expires_at: 12345,
+          created_at: "2026-06-01T00:00:00.000Z",
+        },
+      ]),
+    );
+    expect(getCachedAliases()).toBeNull();
+    expect(localStorage.getItem(ALIASES_CACHE_KEY)).toBeNull();
+  });
 });
