@@ -1,5 +1,6 @@
 import type { SESEvent, SESEventRecord } from "aws-lambda";
 import {
+  deleteExpiredAliasesByUserId,
   getInboundAliasTarget,
   type InboundAliasTarget,
   incrementSpamBlocked,
@@ -106,6 +107,22 @@ const processRecord = async (
       return targetCache.get(key) ?? null;
     }
     const target = await getInboundAliasTarget(username, alias);
+    if (target?.expiresAt != null && target.expiresAt.getTime() <= Date.now()) {
+      try {
+        await deleteExpiredAliasesByUserId(target.userId);
+      } catch (err) {
+        console.error(
+          "Failed to lazy-delete expired aliases during email processing",
+          {
+            userId: target.userId,
+            aliasId: target.aliasId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        );
+      }
+      targetCache.set(key, null);
+      return null;
+    }
     targetCache.set(key, target);
     return target;
   };
