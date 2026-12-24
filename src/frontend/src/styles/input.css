@@ -13,6 +13,7 @@
 
 html {
   color-scheme: light;
+  touch-action: manipulation;
 }
 
 html.dark {
@@ -27,4 +28,12 @@ body {
 .dark body {
   background-color: #111513;
   color: #eaefe9;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
 }

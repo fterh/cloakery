@@ -114,7 +114,7 @@ export const Register = () => {
               disabled={loading}
               placeholder="alex"
               aria-invalid={showUsernameError}
-              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${
+              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-base sm:text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${
                 showUsernameError
                   ? "border-red-500"
                   : "border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11]"
@@ -154,7 +154,7 @@ export const Register = () => {
               disabled={loading}
               placeholder="you@example.com"
               aria-invalid={showEmailError}
-              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${
+              className={`w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-base sm:text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${
                 showEmailError
                   ? "border-red-500"
                   : "border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11]"
