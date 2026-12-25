@@ -68,9 +68,11 @@ export const options = async (
     const registrationOptions = await generateRegistrationOptions({
       rpName: RP_NAME,
       rpID: RP_ID,
+      userID: new TextEncoder().encode(userId),
       userName: username,
+      userDisplayName: username,
       authenticatorSelection: {
-        residentKey: "preferred",
+        residentKey: "required",
         userVerification: "preferred",
       },
     });

@@ -14,6 +14,9 @@ if (!TABLE_NAME) {
   throw new Error("TABLE_NAME environment variable is not set");
 }
 
+const isExpired = (expiresAt: unknown): boolean =>
+  typeof expiresAt === "number" && expiresAt <= Math.floor(Date.now() / 1000);
+
 export const kv = {
   async get<T>(pk: string): Promise<T | null> {
     const { Item } = await docClient.send(
@@ -22,7 +25,20 @@ export const kv = {
         Key: { pk },
       }),
     );
-    return (Item?.data as T) || null;
+    if (!Item || isExpired(Item.expires_at)) return null;
+    return (Item.data as T) ?? null;
+  },
+
+  async consume<T>(pk: string): Promise<T | null> {
+    const { Attributes } = await docClient.send(
+      new DeleteCommand({
+        TableName: TABLE_NAME,
+        Key: { pk },
+        ReturnValues: "ALL_OLD",
+      }),
+    );
+    if (!Attributes || isExpired(Attributes.expires_at)) return null;
+    return (Attributes.data as T) ?? null;
   },
 
   async set<T>(pk: string, data: T, ttlSeconds?: number): Promise<void> {
