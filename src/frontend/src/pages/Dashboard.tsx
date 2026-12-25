@@ -116,14 +116,14 @@ const ExpirationFields = ({
             value={dateValue}
             onChange={(e) => onDateChange(e.target.value)}
             disabled={disabled}
-            className={`flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] tabular-nums text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+            className={`w-full max-w-full flex-1 min-w-0 h-10 sm:h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] tabular-nums text-base sm:text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
           />
           {dateValue && (
             <button
               type="button"
               onClick={onClear}
               disabled={disabled}
-              className={`h-9 px-2.5 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] disabled:opacity-50 text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors shrink-0 cursor-pointer ${FOCUS_RING}`}
+              className={`h-10 sm:h-9 px-2.5 rounded-lg border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#e7ebe6] dark:bg-[#202723] hover:bg-[#141a16]/[0.08] dark:hover:bg-[#eaefe9]/[0.1] disabled:opacity-50 text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] transition-colors shrink-0 cursor-pointer ${FOCUS_RING}`}
             >
               Clear
             </button>
@@ -134,7 +134,7 @@ const ExpirationFields = ({
           value={timeZone}
           onChange={(e) => onTimeZoneChange(e.target.value)}
           disabled={disabled}
-          className={`w-full sm:w-56 h-9 px-2.5 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
+          className={`w-full max-w-full min-w-0 sm:w-56 h-10 sm:h-9 px-2.5 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-base sm:text-xs text-[#141a16] dark:text-[#eaefe9] disabled:opacity-50 transition-colors ${FOCUS_RING}`}
         >
           {timeZoneOptions.map((tz) => (
             <option key={tz.value} value={tz.value}>
@@ -620,7 +620,7 @@ export const Dashboard = () => {
           {user?.email ? (
             <>
               Forwarding to{" "}
-              <span className="font-mono text-[#39443d] dark:text-[#b9c4bc]">
+              <span className="font-mono break-all text-[#39443d] dark:text-[#b9c4bc]">
                 {user.email}
               </span>
             </>
@@ -650,7 +650,7 @@ export const Dashboard = () => {
                 type="text"
                 placeholder="Alias name"
                 aria-invalid={isConflict}
-                className="min-w-0 sm:flex-1 h-9 px-3 bg-transparent font-mono text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] focus:outline-none disabled:opacity-50"
+                className="min-w-0 sm:flex-1 h-10 sm:h-9 px-3 bg-transparent font-mono text-base sm:text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] focus:outline-none disabled:opacity-50"
                 value={newAliasName}
                 onChange={(e) => {
                   hasInitializedAliasRef.current = true;
@@ -665,7 +665,7 @@ export const Dashboard = () => {
                 disabled={isCreating}
                 aria-label="Regenerate"
                 title="Regenerate alias"
-                className={`sm:order-3 h-9 px-3 border-l border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
+                className={`sm:order-3 h-10 sm:h-9 px-3 border-l border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] bg-[#fafbf9] dark:bg-[#171c19] hover:bg-[#e7ebe6] dark:hover:bg-[#202723] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-[#39443d] dark:text-[#b9c4bc] inline-flex items-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer shrink-0 ${focusRing}`}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -704,7 +704,7 @@ export const Dashboard = () => {
             <input
               type="text"
               placeholder="Description (optional)"
-              className={`w-full sm:flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${focusRing}`}
+              className={`w-full sm:flex-1 min-w-0 h-10 sm:h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-base sm:text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors ${focusRing}`}
               value={newAliasDesc}
               onChange={(e) => setNewAliasDesc(e.target.value)}
               disabled={isCreating}
@@ -712,7 +712,7 @@ export const Dashboard = () => {
             <button
               type="submit"
               disabled={isConflict || isCreating || newExpiryError !== null}
-              className={`w-full sm:w-auto sm:px-5 h-9 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${focusRing} ${
+              className={`w-full sm:w-auto sm:px-5 h-10 sm:h-9 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${focusRing} ${
                 isConflict || isCreating || newExpiryError !== null
                   ? "bg-[#141a16]/10 text-[#556058] dark:bg-[#eaefe9]/10 dark:text-[#8b968e] cursor-not-allowed"
                   : "bg-[#141a16] text-[#fafbf9] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:text-[#111513] dark:hover:bg-[#eaefe9]/90 active:scale-[0.98] cursor-pointer"
@@ -1044,7 +1044,7 @@ export const Dashboard = () => {
                         e.preventDefault();
                         void handleSaveDescription(a.id);
                       }}
-                      className="mt-3 pl-12 w-full space-y-3"
+                      className="mt-3 sm:pl-12 w-full space-y-3"
                     >
                       <input
                         type="text"
@@ -1056,7 +1056,7 @@ export const Dashboard = () => {
                           if (e.key === "Escape") cancelEditing();
                         }}
                         disabled={isSavingDesc}
-                        className={`w-full h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 ${focusRing}`}
+                        className={`w-full h-10 sm:h-9 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] text-base sm:text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 ${focusRing}`}
                       />
                       <ExpirationFields
                         idPrefix={`edit-${a.id}`}

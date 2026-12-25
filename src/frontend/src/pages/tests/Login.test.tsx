@@ -149,4 +149,12 @@ describe("Login", () => {
       expect(screen.getByText("Signed in, redirecting...")).toBeTruthy();
     });
   });
+
+  it("uses 16px base font size on mobile for the username input to prevent auto-zoom", () => {
+    render(<Login />);
+
+    const usernameInput = screen.getByLabelText("Username");
+    expect(usernameInput.className).toContain("text-base");
+    expect(usernameInput.className).toContain("sm:text-sm");
+  });
 });

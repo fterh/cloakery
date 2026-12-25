@@ -1640,4 +1640,41 @@ describe("Dashboard", () => {
     });
     expect(screen.getByText("shopping")).toBeTruthy();
   });
+
+  it("uses 16px base font size on mobile for all form inputs and selects to prevent auto-zoom", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([makeAlias("shopping", "alias-1", "Online stores")]),
+    );
+    vi.mocked(generateSlug).mockReturnValue("initial-slug");
+
+    render(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("shopping")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit alias shopping" }),
+    );
+
+    const descriptionInputs = screen.getAllByPlaceholderText(
+      "Description (optional)",
+    );
+    expect(descriptionInputs).toHaveLength(2);
+
+    const controls = [
+      screen.getByPlaceholderText("Alias name"),
+      ...descriptionInputs,
+      screen.getByLabelText("Expiration date"),
+      screen.getByLabelText("Expiration timezone"),
+      screen.getByLabelText("Edit description"),
+      screen.getByLabelText("Edit expiration date"),
+      screen.getByLabelText("Edit expiration timezone"),
+    ];
+
+    for (const control of controls) {
+      expect(control.className).toContain("text-base");
+    }
+  });
 });

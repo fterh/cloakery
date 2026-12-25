@@ -239,4 +239,16 @@ describe("Register", () => {
     });
     expect(mockNavigate).toHaveBeenCalledWith("/");
   });
+
+  it("uses 16px base font size on mobile for username and email inputs to prevent auto-zoom", () => {
+    render(<Register />);
+
+    const usernameInput = screen.getByLabelText("Username");
+    const emailInput = screen.getByLabelText("Email address");
+
+    for (const input of [usernameInput, emailInput]) {
+      expect(input.className).toContain("text-base");
+      expect(input.className).toContain("sm:text-sm");
+    }
+  });
 });
