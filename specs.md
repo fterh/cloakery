@@ -73,8 +73,10 @@ All foreign keys use ON DELETE CASCADE to ensure data integrity during user dele
 
 **Table: CloakeryKV** (`${service}-${stage}-kv`)
 
-* **Partition Key:** `pk` (String). Formatted as `AUTH_CHALLENGE#<email>` (registration) or `AUTH_CHALLENGE#<username>` (login).  
-* **Attributes:** `data` (JSON payload holding the WebAuthn cryptographic challenge and associated registration/login context) and `expires_at` (Unix epoch seconds configured as the DynamoDB TTL attribute for automatic expiration).  
+* **Partition Key:** `pk` (String).
+  Formatted as `AUTH_CHALLENGE#<email>` (registration), `LOGIN_CHALLENGE#<challengeId>` (discoverable passkey login), or `AUTH_CHALLENGE#<username>` (temporary legacy login compatibility during rollout).  
+* **Attributes:** `data` (JSON payload holding the WebAuthn cryptographic challenge and associated registration/login context) and `expires_at` (Unix epoch seconds configured as the DynamoDB TTL attribute for automatic expiration).
+  Reads validate `expires_at` explicitly on the application side before DynamoDB's asynchronous TTL reaper runs, and login challenges are consumed atomically via `DeleteItem` (`ReturnValues: "ALL_OLD"`) to enforce single-use replay protection.  
 * *Note: UI preferences (such as theme selection) and client caches are persisted in browser `localStorage` rather than DynamoDB.*
 
 ## **4\. Authentication & Security**
@@ -84,17 +86,20 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
 ### **4.1 Registration Flow**
 
 1. **Initiate:** User submits a desired username and their email address via the client. The backend validates RFC 1123 lowercase username syntax (1–50 characters), standard email syntax, and uniqueness.  
-2. **Challenge:** Lambda backend generates a WebAuthn registration challenge and caches it in DynamoDB under `AUTH_CHALLENGE#<email>` with a 5-minute TTL.  
+2. **Challenge:** Lambda backend generates a WebAuthn registration challenge with `residentKey: "required"`, `userID` bound to `users.id` (UTF-8 bytes), and `userDisplayName` set to `username`, and caches it in DynamoDB under `AUTH_CHALLENGE#<email>` with a 5-minute TTL.  
 3. **Prompt:** Client-side application invokes the browser's WebAuthn API (FaceID, TouchID, YubiKey, etc.).  
 4. **Verify & Persist:** Lambda cryptographically verifies the signature, provisions the user and passkey records transactionally in Supabase PostgreSQL, and deletes the challenge from DynamoDB.  
 5. **Session:** A 7-day JSON Web Token (JWT) is issued and set in the `session` cookie with `HttpOnly`, `Secure`, `SameSite=Lax`, and `Path=/`.
 
 ### **4.2 Login Flow**
 
-1. **Initiate:** User submits their username (`POST /auth/login/options`). *(Passkey Autofill / WebAuthn Conditional UI is planned as a future feature enhancement.)*  
-2. **Challenge:** Backend retrieves associated credential IDs, generates an assertion challenge, and caches it in DynamoDB under `AUTH_CHALLENGE#<username>` with a 5-minute TTL.  
-3. **Prompt & Verify:** Client signs the challenge; Lambda verifies the signature against the stored `public_key`, updates `counter` to the authenticator's new counter, and deletes the challenge from DynamoDB.  
-4. **Session:** A fresh 7-day JWT `session` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) is issued.
+1. **Initiate:** User clicks **Sign in with passkey** on `/login` (`POST /auth/login/options` with `{}`).
+   No username input is required.  
+2. **Challenge:** Backend generates a discoverable assertion challenge (omitting `allowCredentials`), creates a UUID `challengeId`, caches `{ challenge }` in DynamoDB under `LOGIN_CHALLENGE#<challengeId>` with a 5-minute TTL, and returns `{ ...authOptions, challengeId }`.
+   During zero-downtime rollout, the backend temporarily retains backward compatibility for legacy `{ username }` requests keyed by `AUTH_CHALLENGE#<username>`.  
+3. **Prompt & Verify:** Client opens the browser/OS passkey picker (`startAuthentication` with `challengeId` stripped from `optionsJSON`) and sends `{ challengeId, response }` to `POST /auth/login/verify`.
+   Lambda atomically consumes `LOGIN_CHALLENGE#<challengeId>` via `DeleteItem` (`ReturnValues: "ALL_OLD"`), looks up the passkey row by `response.id`, verifies the signature against the stored `public_key` (returning `400` on verification errors), and updates `counter` to the authenticator's new counter.  
+4. **Session:** A fresh 7-day JWT `session` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) is issued for `passkey.user_id`.
 
 ### **4.3 Session Management**
 
@@ -144,7 +149,7 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
    * Integrate Biome for linting/formatting and define deploy steps.  
    * Establish OIDC trust between GitHub and AWS.  
 3. **Phase 3: Passkey Authentication Logic**  
-   * Implement username-based WebAuthn Registration/Login endpoints and JWT cookie management (with Passkey Autofill tracked as a future enhancement).  
+   * Implement WebAuthn Registration/Login endpoints and JWT cookie management.  
 4. **Phase 4: Dashboard & Alias Management**  
    * Build S3/CloudFront SPA frontend and Supabase PostgreSQL CRUD APIs.  
 5. **Phase 5: Inbound Email Pipeline**  
@@ -153,8 +158,8 @@ Cloakery relies exclusively on WebAuthn (Passkeys) via the @simplewebauthn libra
    * Develop stateless Lambda decoding logic, sender anti-spoofing verification, strict privacy header allowlist rewriting, error notifications, and unified SES Lambda routing.  
 7. **Phase 7: Initiating New ("Cold") Outbound Emails (Follow-up)**  
    * Add a Dashboard reverse-alias address generator computing `{alias}+{encoded_recipient}@{username}.cloakery.io` so users can initiate new outbound conversations from any alias using their regular mail client.  
-8. **Phase 8: Passkey Autofill (Follow-up)**  
-   * Add WebAuthn Conditional UI (`username webauthn` autofill / discoverable-credential login without requiring username entry first).
+8. **Phase 8: One-Step Discoverable Passkey Login**  
+   * Replace username-first login with discoverable-credential passkey selection (`LOGIN_CHALLENGE#<challengeId>`, atomic single-use challenge consumption, and `residentKey: "required"` with `userID` bound to `users.id` for new registrations).
 
 ## **7\. Development & Operations**
 

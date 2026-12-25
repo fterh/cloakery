@@ -4,10 +4,43 @@ import { Link, useNavigate } from "react-router-dom";
 import { Spinner } from "../components/Spinner";
 import { useAuth } from "../lib/AuthContext";
 
+const parseErrorMessage = async (
+  resp: Response,
+  fallback: string,
+): Promise<string> => {
+  const text = await resp.text();
+  if (!text) return fallback;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return `Server returned error (${resp.status}): ${text.slice(0, 100)}`;
+  }
+
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    typeof (parsed as { error?: unknown }).error === "string" &&
+    (parsed as { error: string }).error.length > 0
+  ) {
+    return (parsed as { error: string }).error;
+  }
+
+  return fallback;
+};
+
+const isPasskeyCanceledError = (err: unknown): boolean => {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === "NotAllowedError" ||
+    (err as { code?: string }).code === "ERROR_CEREMONY_ABORTED"
+  );
+};
+
 export const Login = () => {
   const { loadMyDetails: refresh } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
   const [status, setStatus] = useState<{
     msg: string;
     isError: boolean;
@@ -18,44 +51,36 @@ export const Login = () => {
     setStatus({ msg, isError });
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async () => {
     if (loading) return;
-    if (!username) {
-      setFeedback("Enter your username to sign in.", true);
-      return;
-    }
 
     setLoading(true);
     try {
       setFeedback("Preparing passkey...");
 
-      // 1. Get options from server
+      // 1. Get discoverable authentication options from server
       const respOptions = await fetch("/auth/login/options", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({}),
       });
 
       if (!respOptions.ok) {
-        const text = await respOptions.text();
-        console.error("Options error response:", text);
-        try {
-          const error = JSON.parse(text);
-          throw new Error(error.error || "Failed to fetch options");
-        } catch {
-          throw new Error(
-            `Server returned error (${respOptions.status}): ${text.slice(0, 100)}`,
-          );
-        }
+        throw new Error(
+          await parseErrorMessage(respOptions, "Failed to fetch options"),
+        );
       }
 
-      const options = await respOptions.json();
+      const { challengeId, ...authOptions } = await respOptions.json();
+      if (typeof challengeId !== "string" || !challengeId) {
+        throw new Error("Invalid login options from server");
+      }
+
       setFeedback("Confirm with your passkey...");
 
-      // 2. Start WebAuthn Authentication
+      // 2. Start WebAuthn discoverable authentication
       const assertionResponse = await startAuthentication({
-        optionsJSON: options,
+        optionsJSON: authOptions,
       });
       setFeedback("Signing in...");
 
@@ -63,22 +88,30 @@ export const Login = () => {
       const respVerify = await fetch("/auth/login/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, response: assertionResponse }),
+        body: JSON.stringify({ challengeId, response: assertionResponse }),
       });
 
       if (!respVerify.ok) {
-        const error = await respVerify.json();
-        throw new Error(error.error || "Verification failed");
+        throw new Error(
+          await parseErrorMessage(respVerify, "Verification failed"),
+        );
       }
 
       setFeedback("Signed in, redirecting...");
       await refresh();
       navigate("/");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "An unknown error occurred";
       console.error(err);
-      setFeedback(message, true);
+      if (isPasskeyCanceledError(err)) {
+        setFeedback(
+          "Passkey sign-in was canceled. Try again when ready.",
+          true,
+        );
+      } else {
+        const message =
+          err instanceof Error ? err.message : "An unknown error occurred";
+        setFeedback(message, true);
+      }
     } finally {
       setLoading(false);
     }
@@ -92,56 +125,38 @@ export const Login = () => {
             Sign in
           </h2>
           <p className="text-xs text-[#556058] dark:text-[#8b968e]">
-            Use your passkey to continue
+            Choose a passkey to continue
           </p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div className="space-y-2">
-            <label
-              htmlFor="username"
-              className="block text-xs font-medium text-[#39443d] dark:text-[#b9c4bc]"
+        <button
+          type="button"
+          onClick={handleLogin}
+          disabled={loading}
+          className="w-full h-10 rounded-lg bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 text-[#fafbf9] dark:text-[#111513] text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 cursor-pointer"
+        >
+          {loading ? (
+            <Spinner size={16} />
+          ) : (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              Username
-            </label>
-            <input
-              id="username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={loading}
-              placeholder="Your username"
-              className="w-full h-10 px-3 rounded-lg bg-[#e7ebe6] dark:bg-[#202723] border border-[#141a16]/[0.11] dark:border-[#eaefe9]/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 text-base sm:text-sm text-[#141a16] dark:text-[#eaefe9] placeholder:text-[#556058] dark:placeholder:text-[#8b968e] disabled:opacity-50 transition-colors"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full h-10 rounded-lg bg-[#141a16] hover:bg-[#141a16]/90 dark:bg-[#eaefe9] dark:hover:bg-[#eaefe9]/90 text-[#fafbf9] dark:text-[#111513] text-sm font-medium inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#157347]/40 dark:focus-visible:ring-[#4cc38a]/40 cursor-pointer"
-          >
-            {loading ? (
-              <Spinner size={16} />
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="7.5" cy="15.5" r="5.5" />
-                <path d="m21 2-9.6 9.6" />
-                <path d="m15.5 7.5 3 3L22 7l-3-3" />
-              </svg>
-            )}
-            <span>{loading ? "Processing..." : "Sign in with passkey"}</span>
-          </button>
-        </form>
+              <circle cx="7.5" cy="15.5" r="5.5" />
+              <path d="m21 2-9.6 9.6" />
+              <path d="m15.5 7.5 3 3L22 7l-3-3" />
+            </svg>
+          )}
+          <span>{loading ? "Processing..." : "Sign in with passkey"}</span>
+        </button>
 
         {status && (
           <div

@@ -95,6 +95,22 @@ describe("register.options", () => {
       }),
       300,
     );
+
+    const savedPayload = vi.mocked(kv.set).mock.calls[0]?.[1] as {
+      userId: string;
+    };
+    const genArgs = vi.mocked(generateRegistrationOptions).mock.calls[0]?.[0];
+    expect(genArgs).toEqual(
+      expect.objectContaining({
+        userName: "testuser",
+        userDisplayName: "testuser",
+        userID: new TextEncoder().encode(savedPayload.userId),
+        authenticatorSelection: {
+          residentKey: "required",
+          userVerification: "preferred",
+        },
+      }),
+    );
   });
 
   it("should accept valid hyphenated username", async () => {

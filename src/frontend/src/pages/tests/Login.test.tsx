@@ -40,30 +40,34 @@ describe("Login", () => {
     vi.clearAllMocks();
   });
 
-  it("blocks form submission and shows validation message when username is empty without calling fetch", () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
+  it("renders a single passkey button with no username input", () => {
     render(<Login />);
 
-    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
-    fireEvent.submit(usernameInput.closest("form") as HTMLFormElement);
-
-    expect(screen.getByText("Enter your username to sign in.")).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Username")).toBeNull();
+    expect(screen.getByText("Choose a passkey to continue")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    ).toBeTruthy();
   });
 
-  it("initiates passkey sign-in when submitted via form", async () => {
+  it("executes one-step discoverable passkey sign-in and strips challengeId from optionsJSON", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ challenge: "abc" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
+        new Response(
+          JSON.stringify({
+            challenge: "abc",
+            rpId: "localhost",
+            challengeId: "cid-1",
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ verified: true }), {
+        new Response(JSON.stringify({ success: true }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
@@ -75,21 +79,34 @@ describe("Login", () => {
 
     render(<Login />);
 
-    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
-    fireEvent.change(usernameInput, { target: { value: "alex" } });
-    fireEvent.submit(usernameInput.closest("form") as HTMLFormElement);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    );
 
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith("/");
     });
+
     expect(fetchMock).toHaveBeenNthCalledWith(1, "/auth/login/options", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "alex" }),
+      body: JSON.stringify({}),
     });
+    expect(startAuthentication).toHaveBeenCalledWith({
+      optionsJSON: { challenge: "abc", rpId: "localhost" },
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/auth/login/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        challengeId: "cid-1",
+        response: { id: "cred-1" },
+      }),
+    });
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it("displays plain-language passkey progress states without WebAuthn jargon", async () => {
+  it("displays plain-language progress states and disables button during sign-in", async () => {
     let resolveOptions!: (res: Response) => void;
     let resolveAssertion!: (val: never) => void;
     let resolveVerify!: (res: Response) => void;
@@ -118,14 +135,18 @@ describe("Login", () => {
 
     render(<Login />);
 
-    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
-    fireEvent.change(usernameInput, { target: { value: "alex" } });
-    fireEvent.submit(usernameInput.closest("form") as HTMLFormElement);
+    const button = screen.getByRole("button", {
+      name: "Sign in with passkey",
+    }) as HTMLButtonElement;
+    fireEvent.click(button);
+    fireEvent.click(button);
 
+    expect(button.disabled).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Preparing passkey...")).toBeTruthy();
 
     resolveOptions(
-      new Response(JSON.stringify({ challenge: "abc" }), {
+      new Response(JSON.stringify({ challenge: "abc", challengeId: "cid-1" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -140,7 +161,7 @@ describe("Login", () => {
     });
 
     resolveVerify(
-      new Response(JSON.stringify({ verified: true }), {
+      new Response(JSON.stringify({ success: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -150,11 +171,225 @@ describe("Login", () => {
     });
   });
 
-  it("uses 16px base font size on mobile for the username input to prevent auto-zoom", () => {
+  it.each([
+    [
+      "NotAllowedError",
+      () => {
+        const err = new Error(
+          "The operation either timed out or was not allowed.",
+        );
+        err.name = "NotAllowedError";
+        return err;
+      },
+    ],
+    [
+      "ERROR_CEREMONY_ABORTED",
+      () => {
+        const err = new Error("Authentication ceremony was aborted");
+        (err as { code?: string }).code = "ERROR_CEREMONY_ABORTED";
+        return err;
+      },
+    ],
+  ])("shows plain-language message on %s and allows retry", async (_label, makeError) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ challenge: "abc", challengeId: "cid-1" }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ challenge: "def", challengeId: "cid-2" }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(startAuthentication)
+      .mockRejectedValueOnce(makeError())
+      .mockResolvedValueOnce({ id: "cred-1" } as never);
+
     render(<Login />);
 
-    const usernameInput = screen.getByLabelText("Username");
-    expect(usernameInput.className).toContain("text-base");
-    expect(usernameInput.className).toContain("sm:text-sm");
+    const button = screen.getByRole("button", {
+      name: "Sign in with passkey",
+    }) as HTMLButtonElement;
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Passkey sign-in was canceled. Try again when ready."),
+      ).toBeTruthy();
+    });
+    expect(button.disabled).toBe(false);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith("/");
+    });
+  });
+
+  it("shows clean JSON error message from /auth/login/options", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: "Service unavailable" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    render(<Login />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Service unavailable")).toBeTruthy();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("shows fallback status message for non-JSON error from /auth/login/options", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response("Bad Gateway", {
+          status: 502,
+          headers: { "Content-Type": "text/plain" },
+        }),
+      ),
+    );
+
+    render(<Login />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Server returned error (502): Bad Gateway"),
+      ).toBeTruthy();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("shows error when /auth/login/options omits challengeId", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ challenge: "abc" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    render(<Login />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Invalid login options from server"),
+      ).toBeTruthy();
+    });
+    expect(startAuthentication).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("shows clean JSON error message from /auth/login/verify", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ challenge: "abc", challengeId: "cid-1" }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: "invalid credential" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          }),
+        ),
+    );
+    vi.mocked(startAuthentication).mockResolvedValueOnce({
+      id: "cred-1",
+    } as never);
+
+    render(<Login />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("invalid credential")).toBeTruthy();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("shows fallback status message for non-JSON error from /auth/login/verify", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ challenge: "abc", challengeId: "cid-1" }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response("Gateway Timeout", {
+            status: 504,
+            headers: { "Content-Type": "text/plain" },
+          }),
+        ),
+    );
+    vi.mocked(startAuthentication).mockResolvedValueOnce({
+      id: "cred-1",
+    } as never);
+
+    render(<Login />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with passkey" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Server returned error (504): Gateway Timeout"),
+      ).toBeTruthy();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
